@@ -286,37 +286,50 @@ class TestLiveAPI:
         assert "de" in _ressourcensprachen(gewaehlt), gewaehlt.get("url")
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("kuerzel", sorted(kantone.KANTONE))
     @_ohne_antwort_kein_befund
-    async def test_die_gepinnten_kantone_existieren_noch(self):
+    async def test_die_gepinnten_kantone_existieren_noch(self, kuerzel):
         """Vier Kantone, vier Kennungen — jede gegen die echte Quelle.
 
         Derselbe Mechanismus wie fuer die nationale Reihe: verschwindet ein
         kantonaler Datensatz oder verliert er seine CSV-Ressource, ist das hier
         ein roter Test und nicht eine Antwort, die still auf die Absage
         zurueckfaellt.
+
+        **Ein Fall je Kanton, nicht eine Schleife.** Bis 2026-12 lief hier eine
+        `for`-Schleife ueber `sorted(kantone.KANTONE)`. Faellt der erste
+        Kanton — alphabetisch Freiburg —, bricht sie ab, und ueber die anderen
+        drei sagt der Lauf nichts. Genau so standen die Live-Laeufe vom 11.,
+        12. und 13.12.2026 da: zwei rote Tests, beide bei FR abgebrochen,
+        waehrend Abrufe derselben API fuer ZG und TG gruen durchliefen. Welche
+        Kantone betroffen waren, war aus der Liste der *bestandenen* Tests zu
+        erschliessen statt abzulesen.
         """
-        for kuerzel, reihe in sorted(kantone.KANTONE.items()):
-            paket = await _ckan_get_dataset(reihe.ckan_id)
-            assert paket.get("success") is True, f"{kuerzel}: CKAN meldet keinen Erfolg"
-            ds = paket["result"]
-            assert ds["id"] == reihe.ckan_id
-            formate = {(r.get("format") or "").upper() for r in ds.get("resources", [])}
-            assert "CSV" in formate, f"{kuerzel} fuehrt keine CSV mehr: {sorted(formate)}"
+        reihe = kantone.KANTONE[kuerzel]
+        paket = await _ckan_get_dataset(reihe.ckan_id)
+        assert paket.get("success") is True, f"{kuerzel}: CKAN meldet keinen Erfolg"
+        ds = paket["result"]
+        assert ds["id"] == reihe.ckan_id
+        formate = {(r.get("format") or "").upper() for r in ds.get("resources", [])}
+        assert "CSV" in formate, f"{kuerzel} fuehrt keine CSV mehr: {sorted(formate)}"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("kuerzel", sorted(kantone.KANTONE))
     @_ohne_antwort_kein_befund
-    async def test_jeder_kantonsadapter_liest_die_echte_antwort(self):
+    async def test_jeder_kantonsadapter_liest_die_echte_antwort(self, kuerzel):
         """Die Aufzeichnung belegt die Form von einem Tag; nur live faellt ein Wechsel auf.
 
         Ein Kanton, der eine Spalte umbenennt, laesst hier
         `KantonsReiheNichtLesbarError` fliegen — die Fehlermeldung nennt die
         vorhandenen Spalten, was das Nachziehen zu einer Minute Arbeit macht.
+
+        Ein Fall je Kanton, aus demselben Grund wie beim Test darueber: Eine
+        Schleife endet beim ersten Kanton, der faellt.
         """
-        for kuerzel in sorted(kantone.KANTONE):
-            daten = await _kantonsreihe(kuerzel)
-            assert daten["kanton"] == kuerzel
-            inhalt = next(v for k, v in daten.items() if k.startswith("nach_"))
-            assert inhalt, f"{kuerzel}: keine Datenpunkte"
+        daten = await _kantonsreihe(kuerzel)
+        assert daten["kanton"] == kuerzel
+        inhalt = next(v for k, v in daten.items() if k.startswith("nach_"))
+        assert inhalt, f"{kuerzel}: keine Datenpunkte"
 
     @pytest.mark.asyncio
     @_ohne_antwort_kein_befund

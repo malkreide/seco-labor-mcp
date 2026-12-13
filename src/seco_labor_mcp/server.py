@@ -467,6 +467,79 @@ class UpstreamUnreachableError(RuntimeError):
     """
 
 
+_ANTWORT_AUSZUG = 120
+
+
+def _einzeilig(text: str, grenze: int = _ANTWORT_AUSZUG) -> str:
+    """Fremden Text auf eine Zeile und eine Länge bringen.
+
+    Was hier hineingeht, ist der Körper einer fremden Antwort und steht gleich
+    in einer Fehlermeldung, die das Modell liest. Zeilenumbrüche und
+    Steuerzeichen gehören deshalb heraus, und die Länge gehört begrenzt: Eine
+    Fehlerseite kann Kilobytes gross sein.
+    """
+    gesaeubert = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+    if not gesaeubert:
+        return "(leer)"
+    if len(gesaeubert) > grenze:
+        return gesaeubert[:grenze] + " …"
+    return gesaeubert
+
+
+def _ckan_json(resp: httpx.Response, action: str) -> Any:
+    """Den Antwortkörper als JSON lesen, oder benennen, was stattdessen kam.
+
+    ``_get_with_retry`` ruft ``raise_for_status()``, und das lässt genau die
+    2xx-Antworten durch — Umleitungen nicht (gemessen an httpx 0.28.1 und
+    0.29.0: ``raise_for_status`` wirft für alles, was nicht ``is_success``
+    ist). Ein Parser-Fehler an dieser Stelle heisst deshalb nicht «die Quelle
+    ist aus», sondern: **Sie hat mit Erfolg geantwortet und keinen
+    JSON-Körper geschickt.**
+
+    Genau das ist in den Live-Läufen vom 11. und 12.12.2026 passiert. Übrig
+    blieb dort
+
+        json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+    — eine Meldung, die weder die Quelle noch den Status noch den Inhaltstyp
+    nennt, und die ``_to_execution_error`` nicht kennt, also unverändert an das
+    Modell durchreicht. Für den, der sie liest, ist sie von einem Fehler im
+    eigenen Code nicht zu unterscheiden.
+
+    **Was der Körper war, sagt die Parser-Meldung nicht.** Ein HTML-Körper und
+    ein leerer Körper ergeben beide «char 0»; nachgestellt sind beide Fälle in
+    ``tests/test_response_shape.py``. Deshalb stehen Status, Inhaltstyp, Länge
+    und ein begrenzter Auszug in der Meldung — und keine Vermutung darüber,
+    welcher der beiden Fälle vorlag.
+
+    **Die Anfrage gehört in die Meldung.** Am 13.12.2026 liefen 19 der 21
+    Live-Tests gruen, darunter Abrufe derselben API für ZG und TG; rot waren
+    nur die beiden Tests, die über alle Kantone laufen und beim ersten,
+    Freiburg, abbrechen. Welcher Datensatz betroffen war, stand in keinem Log —
+    erschlossen war es aus der Liste der *bestandenen* Tests. Die URL trägt die
+    gepinnte Kennung und beendet das Erschliessen.
+
+    Wiederholt wird hier **nicht**. Ob ein 2xx ohne JSON ein Aussetzer von
+    Sekunden ist oder ein Dauerzustand, ist nicht gemessen; zwei rote Nächte
+    in Folge sprechen gegen den Aussetzer, belegen ihn aber nicht. Eine
+    Wiederholung einzubauen hiesse, diese Frage mit einer Annahme zu
+    beantworten.
+    """
+    try:
+        return resp.json()
+    except ValueError as exc:
+        ctype = _einzeilig(resp.headers.get("content-type") or "(keiner)", 60)
+        try:
+            wohin = str(resp.request.url)
+        except RuntimeError:  # pragma: no cover - httpx ohne gesetzten Request
+            wohin = f"{CKAN_BASE}/{action}"
+        raise UpstreamSchemaError(
+            f"CKAN `{action}` ({wohin}): HTTP {resp.status_code} mit Content-Type "
+            f"`{ctype}` und {len(resp.content)} Byte, aber kein JSON-Koerper. "
+            f"Anfang der Antwort: {_einzeilig(resp.text)}"
+        ) from exc
+
+
 def _ckan_result(payload: object, action: str) -> dict:
     """Den ``result``-Block einer CKAN-Antwort holen, oder laut scheitern.
 
@@ -530,7 +603,7 @@ async def _ckan_search(query: str, limit: int = 10) -> dict:
         "package_search",
         {"q": query, "rows": limit, "sort": "score desc, metadata_modified desc"},
     )
-    return resp.json()
+    return _ckan_json(resp, "package_search")
 
 
 async def _ckan_get(action: str, params: dict[str, Any]) -> httpx.Response:
@@ -796,7 +869,8 @@ async def _bfs_jahresreihe() -> dict[str, Any]:
 
 async def _ckan_get_dataset(dataset_id: str) -> dict:
     """Fetch a specific dataset from opendata.swiss CKAN."""
-    return (await _ckan_get("package_show", {"id": dataset_id})).json()
+    resp = await _ckan_get("package_show", {"id": dataset_id})
+    return _ckan_json(resp, "package_show")
 
 
 def _extract_title(title_field: Any) -> str:

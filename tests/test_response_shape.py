@@ -27,8 +27,11 @@ from seco_labor_mcp.server import (
     CKAN_BASE,
     DatasetSearchInput,
     UpstreamSchemaError,
+    _ckan_get_dataset,
+    _ckan_json,
     _ckan_result,
     _ckan_results,
+    _einzeilig,
     _to_execution_error,
     seco_search_datasets,
 )
@@ -135,6 +138,141 @@ async def test_a_real_empty_search_still_suggests_other_terms():
     out = await seco_search_datasets(DatasetSearchInput(query="gibtesnicht"))
     assert "Keine Datensätze" in out
     assert "Arbeitslosigkeit" in out
+
+
+# --- Ein 2xx ohne JSON -------------------------------------------------------
+#
+# Am 11. und 12.12.2026 war die geplante Live-Suite rot, und uebrig blieb
+# `JSONDecodeError: Expecting value: line 1 column 1 (char 0)`. Weil
+# `raise_for_status()` genau die 2xx durchlaesst, heisst das: Die Quelle hat
+# mit Erfolg geantwortet und keinen JSON-Koerper geschickt. Die Meldung sagte
+# das nicht — sie nannte weder Quelle noch Status noch Inhaltstyp.
+
+
+def _antwort(code, body, ctype, mit_location=False):
+    kopf = {"content-type": ctype}
+    if mit_location:
+        kopf["location"] = "https://example.invalid/"
+    return httpx.Response(
+        code,
+        content=body,
+        headers=kopf,
+        request=httpx.Request("GET", f"{CKAN_BASE}/package_show"),
+    )
+
+
+def test_a_2xx_without_json_names_the_answer_instead_of_the_parser():
+    seite = b"<html>\n<head><title>403 Forbidden</title></head>\n<body>\n</body>\n</html>\n"
+    with pytest.raises(UpstreamSchemaError) as excinfo:
+        _ckan_json(_antwort(200, seite, "text/html"), "package_show")
+    message = str(excinfo.value)
+    assert "package_show" in message
+    assert "HTTP 200" in message, message
+    assert "text/html" in message, message
+    assert str(len(seite)) in message, message
+    assert "403 Forbidden" in message, message
+
+
+def test_an_empty_2xx_body_is_named_as_empty_and_not_as_html():
+    """Die Parser-Meldung kann die beiden Faelle nicht trennen, diese schon.
+
+    `Expecting value: line 1 column 1 (char 0)` kommt sowohl bei einem
+    HTML-Koerper als auch bei einem leeren. Genau deshalb steht hier nicht
+    eine Vermutung in der Meldung, sondern Laenge und Inhaltstyp — und die
+    beiden Meldungen muessen sich unterscheiden.
+    """
+    leer = _antwort(204, b"", "text/html")
+    html = _antwort(200, b"<html></html>", "text/html")
+    with pytest.raises(UpstreamSchemaError) as a:
+        _ckan_json(leer, "package_show")
+    with pytest.raises(UpstreamSchemaError) as b:
+        _ckan_json(html, "package_show")
+    assert "(leer)" in str(a.value), str(a.value)
+    assert "0 Byte" in str(a.value), str(a.value)
+    assert str(a.value) != str(b.value)
+
+
+def test_a_redirect_never_reaches_the_guard():
+    """Die tragende Annahme des Helfers, einzeln geprueft.
+
+    Stuende `raise_for_status()` nicht davor oder liesse es 3xx durch, waere
+    «2xx ohne JSON» die falsche Diagnose: Ein leerer Umleitungskoerper ergibt
+    denselben Parser-Fehler. Gemessen an httpx 0.28.1 und 0.29.0 wirft
+    `raise_for_status` fuer alles, was nicht `is_success` ist.
+    """
+    for code in (301, 302, 307, 403, 500):
+        resp = _antwort(code, b"", "text/html", mit_location=300 <= code < 400)
+        with pytest.raises(httpx.HTTPStatusError):
+            resp.raise_for_status()
+    # Und die Gegenrichtung: 2xx kommt durch, auch 204.
+    for code in (200, 204):
+        _antwort(code, b'{"success": true}', "application/json").raise_for_status()
+
+
+def test_the_excerpt_is_one_line_and_bounded():
+    """Eine Fehlerseite kann Kilobytes gross sein und Zeilenumbrueche tragen."""
+    auszug = _einzeilig("a\nb\tc\r\nd" + "x" * 500)
+    assert "\n" not in auszug and "\t" not in auszug and "\r" not in auszug
+    assert auszug.startswith("a b c d")
+    assert len(auszug) <= 130, len(auszug)
+    assert auszug.endswith("…")
+
+
+def test_valid_json_still_passes_through():
+    """Die Gegenrichtung, und sie ist die wichtigere Haelfte."""
+    resp = _antwort(200, b'{"success": true, "result": {"id": "x"}}', "application/json")
+    assert _ckan_json(resp, "package_show") == {
+        "success": True,
+        "result": {"id": "x"},
+    }
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_the_dataset_helper_reports_a_html_body_instead_of_a_parser_error():
+    """Derselbe Weg, den die Live-Suite genommen hat — bis zum Aufrufer."""
+    respx.get(f"{CKAN_BASE}/package_show").mock(
+        return_value=httpx.Response(
+            200, content=b"<html><body>wartung</body></html>", headers={"content-type": "text/html"}
+        )
+    )
+    with pytest.raises(UpstreamSchemaError) as excinfo:
+        await _ckan_get_dataset("2be419d8-0dc5-4881-8e93-963d5a5cc772")
+    message = str(excinfo.value)
+    assert "HTTP 200" in message
+    assert "wartung" in message
+    # Ohne die Kennung bleibt offen, *welcher* Datensatz betroffen ist. Am
+    # 13.12.2026 war genau das die Luecke: 19 von 21 Live-Tests gruen, zwei
+    # rot, und welcher Kanton es war, stand in keinem Log.
+    assert "2be419d8-0dc5-4881-8e93-963d5a5cc772" in message, message
+
+
+def test_no_ckan_response_is_parsed_past_the_guard():
+    """Eine vergessene Stelle halbiert die Zusage still.
+
+    Geprueft wird die Regel und nicht eine feste Zahl von Fundstellen: **kein
+    `.json()` direkt auf einer CKAN-Antwort.** Der Helfer selbst ist die
+    einzige Stelle, die `resp.json()` rufen darf.
+    """
+    from pathlib import Path
+
+    source = Path(__file__).parent.parent / "src" / "seco_labor_mcp" / "server.py"
+    zeilen = source.read_text(encoding="utf-8").split("\n")
+    treffer = [
+        (i + 1, z)
+        for i, z in enumerate(zeilen)
+        if ".json()" in z and not z.lstrip().startswith("#")
+    ]
+    assert len(treffer) == 1, treffer
+    nummer, zeile = treffer[0]
+    assert "return resp.json()" in zeile, zeile
+    # Und diese eine Stelle steht im Helfer, nicht irgendwo sonst. Gesucht
+    # wird die umschliessende Funktion und nicht ein Fenster fester Groesse:
+    # Ein Fenster bindet den Test an die Laenge des Docstrings darueber und
+    # faellt beim naechsten Absatz, ohne dass an der Regel etwas anders waere.
+    davor = [z for z in zeilen[: nummer - 1] if z.startswith("def ") or z.startswith("async def ")]
+    assert davor, "keine umschliessende Funktion gefunden"
+    assert davor[-1].startswith("def _ckan_json("), davor[-1]
 
 
 # --- Dass alle sechs Suchstellen umgestellt sind -----------------------------
