@@ -318,6 +318,50 @@ class TestLiveAPI:
         assert "CSV" in formate, f"{kuerzel} fuehrt keine CSV mehr: {sorted(formate)}"
 
     @pytest.mark.asyncio
+    @_ohne_antwort_kein_befund
+    async def test_der_slug_ist_fuer_zh_ein_weg_zurueck(self):
+        """Probe: taugt `slug`, wo die gepinnte UUID keine API-Antwort gibt?
+
+        Seit dem 11.12.2026 antwortet opendata.swiss auf `package_show` fuer
+        `f2b15a2d-8d3d-413d-8d0d-e21553e997e4` (ZH) mit HTTP 200 und der
+        CKAN-Weboberflaeche statt mit JSON. Von aussen war nicht zu messen, ob
+        der Datensatz weg ist oder nur unter dieser Kennung nicht mehr
+        auffindbar: Dem Container, aus dem diese Probe geschrieben wurde,
+        antwortet der Rand des Portals auf jede Anfrage mit einem nginx-403 —
+        bei unbeschraenktem Netzzugang und ohne `[agent-proxy]`-Zeilen, also
+        die Quelle und nicht der Proxy. Der Runner ist der einzige Standpunkt,
+        der eine Antwort bekommt.
+
+        CKAN nimmt unter `id` beides, UUID **und** Namen. Drei Ausgaenge, und
+        alle drei sind eine Auskunft:
+
+        * **gruen** — der Slug liefert JSON und dieselbe Kennung. Dann ist die
+          Kennung nicht tot, sondern nur dieser eine Zugriffsweg kaputt.
+        * **rot mit abweichender Kennung** — der Datensatz ist umgezogen, und
+          die Meldung nennt die neue UUID. Das waere das Nachziehen in einer
+          Minute.
+        * **rot mit demselben HTTP 200 ohne JSON** — der Slug taugt nicht
+          besser als die UUID, und der Weg ist erledigt.
+
+        Die Gegenkontrolle steht im selben Lauf: FR, TG und ZG laufen gruen,
+        ZH faellt ueber beide parametrisierten Tests. Ein gleichzeitiger
+        Treffer ist das, was ein «nicht gefunden» erst zur Messung macht.
+        """
+        reihe = kantone.KANTONE["ZH"]
+        assert reihe.slug, "ZH fuehrt keinen Slug"
+        paket = await _ckan_get_dataset(reihe.slug)
+        assert paket.get("success") is True, f"CKAN meldet keinen Erfolg: {paket!r}"
+        ds = paket["result"]
+        assert ds.get("name") == reihe.slug, f"Name weicht ab: {ds.get('name')!r}"
+        assert ds["id"] == reihe.ckan_id, (
+            f"Der Slug `{reihe.slug}` fuehrt auf die Kennung {ds['id']} und "
+            f"nicht auf die gepinnte {reihe.ckan_id} — der Datensatz ist "
+            "umgezogen, und das hier ist die neue Kennung."
+        )
+        formate = {(r.get("format") or "").upper() for r in ds.get("resources", [])}
+        assert "CSV" in formate, f"ZH fuehrt ueber den Slug keine CSV: {sorted(formate)}"
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize("kuerzel", sorted(kantone.KANTONE))
     @_ohne_antwort_kein_befund
     async def test_jeder_kantonsadapter_liest_die_echte_antwort(self, kuerzel):
