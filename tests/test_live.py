@@ -297,13 +297,17 @@ class TestLiveAPI:
         zurueckfaellt.
 
         **Ein Fall je Kanton, nicht eine Schleife.** Bis 2026-12 lief hier eine
-        `for`-Schleife ueber `sorted(kantone.KANTONE)`. Faellt der erste
-        Kanton — alphabetisch Freiburg —, bricht sie ab, und ueber die anderen
-        drei sagt der Lauf nichts. Genau so standen die Live-Laeufe vom 11.,
-        12. und 13.12.2026 da: zwei rote Tests, beide bei FR abgebrochen,
-        waehrend Abrufe derselben API fuer ZG und TG gruen durchliefen. Welche
-        Kantone betroffen waren, war aus der Liste der *bestandenen* Tests zu
-        erschliessen statt abzulesen.
+        `for`-Schleife ueber `sorted(kantone.KANTONE)`. Faellt ein Kanton,
+        bricht sie ab, und ueber die danach sagt der Lauf nichts. Genau so
+        standen die Live-Laeufe vom 11., 12. und 13.12.2026 da: zwei rote
+        Tests, waehrend Abrufe derselben API fuer andere Kantone gruen
+        durchliefen.
+
+        **Und das Erschliessen traf den falschen Kanton.** Aus der Liste der
+        bestandenen Tests war auf Freiburg geschlossen worden, weil die
+        Schleife alphabetisch dort beginnt. Sie bricht aber beim ersten
+        Kanton ab, der faellt, und das war ZH — der letzte. Genannt hat ihn
+        erst der erste Lauf mit einem Fall je Kanton.
         """
         reihe = kantone.KANTONE[kuerzel]
         paket = await _ckan_get_dataset(reihe.ckan_id)

@@ -512,11 +512,14 @@ def _ckan_json(resp: httpx.Response, action: str) -> Any:
     und ein begrenzter Auszug in der Meldung — und keine Vermutung darüber,
     welcher der beiden Fälle vorlag.
 
-    **Die Anfrage gehört in die Meldung.** Am 13.12.2026 liefen 19 der 21
-    Live-Tests gruen, darunter Abrufe derselben API für ZG und TG; rot waren
-    nur die beiden Tests, die über alle Kantone laufen und beim ersten,
-    Freiburg, abbrechen. Welcher Datensatz betroffen war, stand in keinem Log —
-    erschlossen war es aus der Liste der *bestandenen* Tests. Die URL trägt die
+    **Die Anfrage gehört in die Meldung, und Erschliessen ersetzt sie nicht.**
+    Am 13.12.2026 liefen 25 der 27 Live-Tests grün, darunter Abrufe derselben
+    API für FR, TG und ZG; rot war allein Zürich. In keinem Log stand das.
+    Erschlossen worden war hier zuerst *Freiburg* — aus der Liste der
+    bestandenen Tests, weil die damalige Schleife alphabetisch bei FR beginnt.
+    Sie bricht aber beim ersten Kanton ab, der **fällt**, und das war der
+    letzte. Die Ableitung war also nicht bloss unbelegt, sie war falsch; erst
+    der Lauf mit einem Fall je Kanton nannte den richtigen. Die URL trägt die
     gepinnte Kennung und beendet das Erschliessen.
 
     Wiederholt wird hier **nicht**. Ob ein 2xx ohne JSON ein Aussetzer von
