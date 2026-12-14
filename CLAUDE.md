@@ -175,6 +175,63 @@ keinen Zeitpunkt, und die `X-RateLimit`-Kopfzeilen sind hinter dem Proxy nicht
 zu sehen. Belegt sind drei gesperrte Zeitpunkte — 11:14, 11:16 und 11:19 UTC.
 Wer daraus eine Dauer macht, hat sie erfunden.
 
+**Und ein 200 kann gar keine Antwort auf die Frage sein.** Die beiden Absätze
+darüber enden bei «entscheidend ist nie der Statuscode, sondern ob die Quelle
+überhaupt geantwortet hat». Vom 11. bis 14.12.2026 war die geplante Live-Suite
+dieses Repos rot, und dort hatte die Quelle geantwortet — mit Erfolg. Übrig
+blieb in vier Läufen:
+
+```
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+```
+
+`_get_with_retry` ruft vor der Rückgabe `raise_for_status()`, und das wirft für
+alles, was nicht `is_success` ist, Umleitungen eingeschlossen. Ein
+Parser-Fehler an dieser Stelle kann deshalb nur eines heissen: **Die Quelle hat
+mit Erfolg geantwortet und keinen JSON-Körper geschickt.** Nachgestellt über
+200, 204, 301, 302, 307, 403 und 500 — bis zum `.json()` kommen nur 200 und
+204, alles andere fällt vorher; gemessen an httpx 0.28.1 und 0.29.0.
+
+Was wirklich kam, nennt erst eine Meldung, die danach fragt: HTTP 200,
+`text/html; charset=utf-8`, 10'830 Byte, die CKAN-Weboberfläche
+(`<meta name="generator" content="ckan " />`) statt der API-Antwort — für die
+gepinnte Kennung `f2b15a2d-8d3d-413d-8d0d-e21553e997e4` des Zürcher
+Datensatzes. Der daneben hinterlegte Slug `arbeitslose-anz` antwortet gleich
+(200, `text/html`, 10'579 Byte); CKAN nimmt unter `id` beides, der zweite Weg
+trägt also auch nicht.
+
+**Welche Seite das ist, bleibt ungemessen.** Die beiden Körper sind 251 Byte
+verschieden lang, das Portal liefert also keine statische Sperrseite, sondern
+etwas, das von der Kennung abhängt — Datensatzseite oder Fehlerseite mit
+eingebetteter Kennung, beides passt. Ebenso offen: ob eine Wiederholung hülfe.
+Vier rote Läufe sprechen gegen den Aussetzer, belegen ihn aber nicht, und eine
+Wiederholung einzubauen hiesse, diese Frage mit einer Annahme zu beantworten.
+
+**Gemessen wurde vom Runner, weil es von hier nicht ging.** Dem Container
+dieser Sitzung antwortet der Rand des Portals auf *jede* Anfrage mit einem
+nginx-403 — bei unbeschränktem Netzzugang, ohne `[agent-proxy]`-Zeilen und mit
+grüner Positivkontrolle gegen `ld.admin.ch` (200) und `bfs.admin.ch` (302),
+also die Quelle und nicht der Proxy. I14Y als Umweg trägt nicht: Das nationale
+Metadatenregister führt diesen Datensatz nicht, es ist ein BFS-Register und
+kein Spiegel von opendata.swiss.
+
+Drei Handgriffe daraus:
+
+- **Ein 2xx ist kein gelesener Körper.** Steht `raise_for_status()` davor, ist
+  ein Parser-Fehler dahinter eine Aussage über die Quelle und nicht über den
+  eigenen Code. Sie gehört so benannt: Anfrage, Status, Inhaltstyp, Länge und
+  ein begrenzter Auszug — wie beim `lotId`-Fall der Status, nicht der
+  Antwortkörper allein.
+- **Die Parser-Meldung trennt die Fälle nicht.** Ein HTML-Körper und ein leerer
+  Körper ergeben beide «char 0». Was es war, gehört gemessen; eine Meldung, die
+  es behauptet, behauptet mehr, als der Parser weiss.
+- **Eine Schleife über mehrere Kennungen misst nur bis zur ersten, die fällt.**
+  Ein Fall je Kennung, sonst ist die betroffene aus den *bestandenen* Tests zu
+  erraten. Genau das ist hier schiefgegangen: Geschlossen wurde auf Freiburg,
+  weil die Schleife alphabetisch dort beginnt — sie bricht aber beim ersten
+  Kanton ab, der fällt, und das war Zürich, der letzte. Die Ableitung war nicht
+  bloss unbelegt, sie war verkehrt.
+
 **Dieselbe Falle bei einer Konfigurationsoption: die Vorgabe lesen, bevor man
 einen Schlüssel für wirkungslos hält.** Am 29.8.2026 fielen die
 `labels:`-Zeilen aus den `dependabot.yml` des Portfolios, begründet mit

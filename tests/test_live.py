@@ -318,6 +318,63 @@ class TestLiveAPI:
         assert "CSV" in formate, f"{kuerzel} fuehrt keine CSV mehr: {sorted(formate)}"
 
     @pytest.mark.asyncio
+    @_ohne_antwort_kein_befund
+    async def test_der_slug_ist_fuer_zh_ein_weg_zurueck(self):
+        """Gemessen am 13.12.2026: Er ist keiner — und der Test wacht weiter.
+
+        Seit dem 11.12.2026 antwortet opendata.swiss auf `package_show` fuer
+        `f2b15a2d-8d3d-413d-8d0d-e21553e997e4` (ZH) mit HTTP 200 und der
+        CKAN-Weboberflaeche statt mit JSON (#108). Offen war, ob der Datensatz
+        weg ist oder nur unter dieser Kennung nicht mehr auffindbar. CKAN nimmt
+        unter `id` beides, UUID **und** Namen, also war der hinterlegte Slug
+        der naheliegende zweite Weg.
+
+        Im Lauf 49137677649 standen beide Wege nebeneinander, und beide gaben
+        dieselbe Art Antwort: die UUID mit HTTP 200, `text/html` und 10'830
+        Byte, der Slug `arbeitslose-anz` mit HTTP 200, `text/html` und 10'579
+        Byte. Der Slug verhaelt sich also nicht besser als die UUID; umbenannt
+        oder umgezogen ist der Datensatz nicht — jedenfalls nicht so, dass sein
+        hinterlegter Name ihn wiederfaende.
+
+        **Warum der Test trotzdem bleibt.** Er ist der einzige, der den
+        Rueckweg beobachtet. Er wird gruen, sobald der Slug wieder JSON
+        liefert, und faellt mit der *neuen* Kennung in der Meldung, falls der
+        Datensatz unter dem alten Namen, aber unter neuer UUID wieder
+        auftaucht — dann ist das Nachziehen eine Minute Arbeit. Die beiden
+        parametrisierten ZH-Faelle sagen demgegenueber nur, dass die gepinnte
+        Kennung nicht antwortet.
+
+        **Was die Messung nicht hergibt: welche Seite da kommt.** Die beiden
+        Koerper sind 251 Byte verschieden lang; das Portal liefert also keine
+        statische Sperrseite, sondern etwas, das von der Kennung abhaengt. Ob
+        das die Datensatzseite selbst ist oder eine Fehlerseite mit
+        eingebetteter Kennung, ist offen — der Auszug in der Meldung ist
+        begrenzt und zeigt bei beiden nur den identischen Seitenkopf.
+
+        Die Gegenkontrolle steht im selben Lauf: FR, TG und ZG laufen gruen,
+        25 von 28 Tests bestanden. Ein gleichzeitiger Treffer ist das, was ein
+        «nicht gefunden» erst zur Messung macht. Aus dem Container, in dem
+        diese Probe entstand, war sie nicht zu bekommen: Dort antwortet der
+        Rand des Portals auf jede Anfrage mit einem nginx-403, bei
+        unbeschraenktem Netzzugang, ohne `[agent-proxy]`-Zeilen und mit
+        gruener Positivkontrolle. Der Runner ist der einzige Standpunkt, der
+        eine Antwort bekommt.
+        """
+        reihe = kantone.KANTONE["ZH"]
+        assert reihe.slug, "ZH fuehrt keinen Slug"
+        paket = await _ckan_get_dataset(reihe.slug)
+        assert paket.get("success") is True, f"CKAN meldet keinen Erfolg: {paket!r}"
+        ds = paket["result"]
+        assert ds.get("name") == reihe.slug, f"Name weicht ab: {ds.get('name')!r}"
+        assert ds["id"] == reihe.ckan_id, (
+            f"Der Slug `{reihe.slug}` fuehrt auf die Kennung {ds['id']} und "
+            f"nicht auf die gepinnte {reihe.ckan_id} — der Datensatz ist "
+            "umgezogen, und das hier ist die neue Kennung."
+        )
+        formate = {(r.get("format") or "").upper() for r in ds.get("resources", [])}
+        assert "CSV" in formate, f"ZH fuehrt ueber den Slug keine CSV: {sorted(formate)}"
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize("kuerzel", sorted(kantone.KANTONE))
     @_ohne_antwort_kein_befund
     async def test_jeder_kantonsadapter_liest_die_echte_antwort(self, kuerzel):
