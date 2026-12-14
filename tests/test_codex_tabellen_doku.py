@@ -226,37 +226,50 @@ def test_der_fliesstext_nennt_so_viele_laeufe_wie_die_tabellen_fuehren() -> None
 
 
 def test_die_haeufung_und_der_ausreisser_stimmen() -> None:
-    """Die beiden Behauptungen zur Spanne, aus der Tabelle gerechnet.
+    """Die Behauptungen zur Spanne, aus der Tabelle gerechnet.
 
-    Der Absatz sagt: Faktor vier zwischen dem laengsten und dem kuerzesten
-    Lauf, und alle ausser einem liegen eng beieinander. Beides haengt an genau
-    einer Zeile — faellt sie weg oder kommt eine lange hinzu, ist der Satz zu
-    schreiben, nicht der Test zu lockern.
+    Der Absatz sagt: ein Faktor zwischen dem laengsten und dem kuerzesten Lauf,
+    eine Gruppe eng beieinander, und einzeln genannt, was darueber und darunter
+    liegt. Jedes davon haengt an einzelnen Zeilen — faellt eine weg oder kommt
+    eine hinzu, ist der Satz zu schreiben, nicht der Test zu lockern.
+
+    Gelesen wird gegen den auf einfache Leerzeichen normalisierten Text. Am
+    14.12.2026 ist in diesem Repo eine Doku-Zusicherung schon einmal an einem
+    Zeilenumbruch gescheitert statt an der Sache; der Umbruch gehoert nicht zu
+    dem, was hier geprueft werden soll.
     """
     dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)}
+    text = " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split())
+
     laengster = max(dauern, key=lambda pr: dauern[pr])
     assert laengster == _AUSREISSER, (
         f"Laengster Lauf ist {laengster}, der Text nennt {_AUSREISSER}."
     )
 
-    faktor = dauern[laengster] / min(dauern.values())
-    assert int(faktor) == 4, (
-        f"Verhaeltnis zwischen laengstem und kuerzestem Lauf ist {faktor:.2f} — "
-        "«Faktor vier» im Text stimmt dann nicht mehr."
-    )
+    # Der Faktor wird gegen das Zahlwort im Text geprueft und nicht gegen eine
+    # Konstante hier. Eine Konstante liesse genau den Fall durch, um den es
+    # geht: Tabelle gewachsen, Satz darueber stehen geblieben.
+    verhaeltnis = dauern[laengster] / min(dauern.values())
+    for satz in (
+        f"Faktor {_ZAHLWORT[int(verhaeltnis)]} zwischen dem längsten und dem kürzesten",
+        f"Faktor {_ZAHLWORT[int(verhaeltnis)]} statt vier",
+    ):
+        assert satz in text, (
+            f"Verhaeltnis zwischen laengstem und kuerzestem Lauf ist "
+            f"{verhaeltnis:.2f}. In CLAUDE.md nicht gefunden: «{satz}»"
+        )
 
     # Die Gruppe wird aus dem Band gerechnet, nicht aus «alle ausser dem
     # Ausreisser»: Seit #101 (1 min 20 s) liegt mehr als ein Lauf darueber, und
     # eine Zusicherung, die genau einen annimmt, waere beim naechsten Nachtrag
     # wieder die Behauptung, die sie pruefen soll.
     eng = {pr: s for pr, s in dauern.items() if _ENG_VON <= s <= _ENG_BIS}
-    drueber = sorted(
-        ((pr, s) for pr, s in dauern.items() if s > _ENG_BIS),
+    ausserhalb = sorted(
+        ((pr, s) for pr, s in dauern.items() if not _ENG_VON <= s <= _ENG_BIS),
         key=lambda paar: paar[1],
     )
     assert eng, f"Kein Lauf liegt zwischen {_ENG_VON} s und {_ENG_BIS} s."
 
-    text = _CLAUDE_MD.read_text(encoding="utf-8")
     satz = (
         f"{_ZAHLWORT[len(eng)].capitalize()} der {_ZAHLWORT[len(dauern)]} "
         "Läufe liegen dabei zwischen"
@@ -268,33 +281,39 @@ def test_die_haeufung_und_der_ausreisser_stimmen() -> None:
 
     fehlend = [
         f"{pr} mit {_dauer_text(s)}"
-        for pr, s in drueber
+        for pr, s in ausserhalb
         if f"{pr} mit {_dauer_text(s)}" not in text
     ]
     assert not fehlend, (
-        "Der Text nennt die Laeufe oberhalb des Bandes nicht so, wie die "
+        "Der Text nennt die Laeufe ausserhalb des Bandes nicht so, wie die "
         f"Tabelle sie fuehrt. Nicht gefunden: {fehlend}"
     )
 
-    # Die untere Kante. Seit #102 ist sie zweimal getroffen, und das ist die
-    # eigentliche Stuetze des Absatzes: Nicht die Breite des Bandes macht es
-    # zur Versuchung, sondern dass seine Raender mehrfach genau getroffen
-    # werden.
-    kleinste = min(dauern.values())
-    unten = sorted(
-        (pr for pr, s in dauern.items() if s == kleinste),
+    # Die Kante des Bandes — und dass sie kein Boden war. Zwei Laeufe liegen
+    # genau auf ihr; das allein war die Versuchung. Der Absatz steht und faellt
+    # damit, dass ein dritter Lauf darunter liegt.
+    auf_kante = sorted(
+        (pr for pr, s in dauern.items() if s == _ENG_VON),
         key=lambda pr: int(pr.lstrip("#")),
     )
-    assert len(unten) == 2, (
-        f"Die untere Kante treffen jetzt {len(unten)} Laeufe ({unten}) — dann "
-        "ist der Satz dazu in CLAUDE.md umzuschreiben, nicht diese Zusicherung "
-        "zu lockern."
+    assert len(auf_kante) == 2, (
+        f"Die Kante bei {_ENG_VON} s treffen jetzt {len(auf_kante)} Laeufe "
+        f"({auf_kante}) — dann ist der Satz dazu in CLAUDE.md umzuschreiben, "
+        "nicht diese Zusicherung zu lockern."
     )
-    kante = (
-        f"Die untere Kante ist zweimal getroffen: {unten[0]} und {unten[1]} "
-        f"liegen beide bei {_dauer_text(kleinste)}."
-    )
+    kante = f"— {auf_kante[0]} und {auf_kante[1]} liegen beide bei {_dauer_text(_ENG_VON)} —"
     assert kante in text, f"In CLAUDE.md nicht gefunden: «{kante}»"
+
+    kleinste = min(dauern.values())
+    assert kleinste < _ENG_VON, (
+        f"Kein Lauf liegt unter der Kante ({_ENG_VON} s) — dann behauptet der "
+        "Absatz eine Unterbietung, die die Tabelle nicht hergibt."
+    )
+    unterboten = f"unterbot sie um {_ZAHLWORT[_ENG_VON - kleinste]} Sekunden"
+    assert unterboten in text, (
+        f"Der kuerzeste Lauf liegt {_ENG_VON - kleinste} s unter der Kante. "
+        f"In CLAUDE.md nicht gefunden: «{unterboten}»"
+    )
 
 
 # ----------------------------------------------------------------------------
@@ -600,4 +619,146 @@ def test_der_abschlussfall_ist_wirklich_keine_abweichung() -> None:
     assert von <= abstand <= bis, (
         f"#{fall['pr']}: Der Abstand Merge bis Kommentar ({abstand} s) liegt "
         f"ausserhalb der Spanne der Tabelle ({von}–{bis} s) — eine Abweichung."
+    )
+
+
+# ----------------------------------------------------------------------------
+# Die erste Abweichung nach dem Abschluss (14.12.2026)
+#
+# #103 war die Probe darauf, dass ein unauffaelliger Lauf draussen bleibt.
+# #110 ist die Gegenrichtung: ein Lauf, der eine Grenze verschiebt, steht in
+# der Laufzeit-Tabelle — und NICHT in der Merge-Tabelle, weil er dort nur
+# bestaetigt. Beide Haelften dieser Entscheidung sind hier gegen die Tabellen
+# gerechnet. Ohne sie waere der Absatz eine Einordnung, die sich auf sich
+# selbst beruft.
+# ----------------------------------------------------------------------------
+
+_ABWEICHUNG = re.compile(
+    r"\*\*Und die erste Abweichung steht: (?P<pr>#\d+)\.\*\* "
+    r"Am [\d.]+ lief Codex in (?P<sek>\d+) Sekunden durch — "
+    r"Kommentar (?P<kommentar>\d\d:\d\d:\d\d), "
+    r"Urteil (?P<urteil>\d\d:\d\d:\d\d), befundlos — und unterbot damit die "
+    r"untere Kante, die (?P<kante_a>#\d+) und (?P<kante_b>#\d+) zweimal "
+    r"getroffen hatten, um (?P<unterboten>\S+) Sekunden\."
+)
+
+_ABWEICHUNG_MERGE = re.compile(
+    r"(?P<abstand>\S+) Sekunden zwischen Merge \((?P<merge>\d\d:\d\d:\d\d)\) "
+    r"und Kommentar liegen innerhalb der Spanne"
+)
+
+
+def _abweichung() -> dict[str, str]:
+    """Den eingetragenen Abweichungs-Lauf aus dem Fliesstext lesen.
+
+    Findet der Erkenner nichts, ist das ein Fehlschlag und kein leeres
+    Ergebnis — sonst liefen die Zusicherungen darunter leer durch.
+    """
+    roh = " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split())
+    treffer = _ABWEICHUNG.search(roh)
+    assert treffer, (
+        "Der Satz zur ersten Abweichung steht nicht mehr in der Form, die "
+        "dieser Test liest. Erwartet wird: «**Und die erste Abweichung steht: "
+        "#N.** Am T lief Codex in S Sekunden durch — Kommentar hh:mm:ss, "
+        "Urteil hh:mm:ss, befundlos — und unterbot damit die untere Kante, "
+        "die #A und #B zweimal getroffen hatten, um W Sekunden.»"
+    )
+    return treffer.groupdict()
+
+
+def test_der_erkenner_findet_die_abweichung() -> None:
+    """Kontrolle vor der Messung — und der Satz gegen seine Tabellenzeile.
+
+    Der Absatz nennt dieselben zwei Zeitpunkte wie die Tabelle. Gehen sie
+    auseinander, stammt einer aus einer anderen Abfrage, und die Einordnung
+    darunter rechnet mit der falschen Zahl.
+    """
+    fall = _abweichung()
+    sek = int(fall["sek"])
+    gerechnet = _sek(fall["urteil"]) - _sek(fall["kommentar"])
+    assert gerechnet == sek, (
+        f"{fall['pr']}: {fall['kommentar']} bis {fall['urteil']} sind "
+        f"{gerechnet} s, der Satz sagt {sek} s"
+    )
+
+    zeile = [z for z in _tabelle(_LAUFZEIT) if z["PR"] == fall["pr"]]
+    assert len(zeile) == 1, (
+        f"{fall['pr']} steht {len(zeile)}x in der Laufzeit-Tabelle. Eine "
+        "eingetragene Abweichung gehoert genau einmal hinein."
+    )
+    assert (zeile[0]["Start (UTC)"], zeile[0]["Ende (UTC)"]) == (
+        fall["kommentar"],
+        fall["urteil"],
+    ), f"{fall['pr']}: Absatz und Tabellenzeile nennen verschiedene Zeiten."
+    assert _dauer_sek(zeile[0]["Dauer"]) == sek, (
+        f"{fall['pr']}: Tabelle sagt «{zeile[0]['Dauer']}», der Absatz {sek} s."
+    )
+
+
+def test_die_abweichung_verschiebt_wirklich_eine_grenze() -> None:
+    """Die Zusicherung zur einen Haelfte: Der Lauf gehoerte eingetragen.
+
+    Faellt dieser Test, war er keine Abweichung und haette nach der Regel des
+    Abschnitts draussen bleiben muessen — wie #103.
+    """
+    fall = _abweichung()
+    sek = int(fall["sek"])
+    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)}
+
+    assert sek < _ENG_VON, (
+        f"{fall['pr']} liegt mit {sek} s nicht unter der Kante ({_ENG_VON} s) "
+        "— dann verschiebt der Lauf keine Grenze."
+    )
+    assert sek == min(dauern.values()), (
+        f"{fall['pr']} ist mit {sek} s nicht der kuerzeste Lauf der Tabelle "
+        f"({min(dauern.values())} s) — dann ist die neue Kante eine andere."
+    )
+    assert _ZAHLWORT[_ENG_VON - sek] == fall["unterboten"], (
+        f"Unterboten um {_ENG_VON - sek} s, der Satz sagt «{fall['unterboten']}»."
+    )
+
+    auf_kante = sorted(
+        (pr for pr, s in dauern.items() if s == _ENG_VON),
+        key=lambda pr: int(pr.lstrip("#")),
+    )
+    assert [fall["kante_a"], fall["kante_b"]] == auf_kante, (
+        f"Der Satz nennt {[fall['kante_a'], fall['kante_b']]} auf der Kante, "
+        f"die Tabelle fuehrt dort {auf_kante}."
+    )
+
+
+def test_die_abweichung_steht_zu_recht_nicht_in_der_merge_tabelle() -> None:
+    """Die andere Haelfte: Derselbe Lauf bestaetigt die Merge-Tabelle nur.
+
+    Der Absatz begruendet das mit dem Abstand Merge bis Kommentar. Gemessen
+    wird gegen die Spanne, die die Tabelle selbst aufspannt — und dagegen, dass
+    der Lauf dort wirklich fehlt. Ohne die zweite Zusicherung bliebe offen, ob
+    er nicht doch eingetragen wurde.
+    """
+    fall = _abweichung()
+    roh = " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split())
+    treffer = _ABWEICHUNG_MERGE.search(roh)
+    assert treffer, (
+        "Der Satz zum Abstand Merge bis Kommentar steht nicht mehr in der "
+        "Form «W Sekunden zwischen Merge (hh:mm:ss) und Kommentar liegen "
+        "innerhalb der Spanne»."
+    )
+
+    abstand = _sek(fall["kommentar"]) - _sek(treffer["merge"])
+    assert abstand > 0, (
+        f"{fall['pr']}: Der Kommentar erschien nicht nach dem Merge — das "
+        "waere eine neue Form und keine Bestaetigung."
+    )
+    assert _ZAHLWORT[abstand].capitalize() == treffer["abstand"], (
+        f"Abstand ist {abstand} s, der Satz sagt «{treffer['abstand']}»."
+    )
+
+    von, bis = _spanne_merge_bis_kommentar()
+    assert von <= abstand <= bis, (
+        f"{fall['pr']}: Der Abstand ({abstand} s) liegt ausserhalb der Spanne "
+        f"der Tabelle ({von}–{bis} s) — dann ist der Lauf auch dort eine "
+        "Abweichung und gehoert eingetragen."
+    )
+    assert fall["pr"] not in {z["PR"] for z in _tabelle(_MERGE)}, (
+        f"{fall['pr']} steht in der Merge-Tabelle, obwohl der Absatz sagt, er stehe dort nicht."
     )
