@@ -654,11 +654,12 @@ auf, ist das kein Widerspruch, sondern das Ende der Spanne.
 | #101 | 24.11.2026 | 03:44:51 | 03:46:11 | 1 min 20 s |
 | #102 | 24.11.2026 | 04:15:11 | 04:15:58 | 47 s |
 | #110 | 14.12.2026 | 10:59:39 | 11:00:15 | 36 s |
+| #112 | 14.12.2026 | 14:19:33 | 14:20:18 | 45 s |
 
 Faktor fünf zwischen dem längsten und dem kürzesten, ohne dass sich am Repo
-etwas geändert hätte. Neun der zwölf Läufe liegen dabei zwischen 47 s und
+etwas geändert hätte. Neun der dreizehn Läufe liegen dabei zwischen 47 s und
 1 min 01 s; darüber liegen nur #101 mit 1 min 20 s und #73 mit 3 min 11 s,
-darunter nur #110 mit 36 s. Die untere Kante des Bandes war zweimal getroffen
+darunter #110 mit 36 s und #112 mit 45 s. Die untere Kante des Bandes war zweimal getroffen
 — #75 und #102 liegen beide bei 47 s —, und gerade das machte sie nicht zum
 Boden: #110 unterbot sie um elf Sekunden.
 Diese Häufung ist keine Zusage, sondern die Versuchung: Gerade weil so viele
@@ -734,8 +735,9 @@ Vier Handgriffe daraus:
   worauf er sehen könnte; die Aufforderung zu warten kommt zu spät, um
   gelesen zu werden. Zwei Wege wären denkbar: zwischen «ready» und Merge eine
   Minute verstreichen lassen, oder den Review mit `@codex review` auf dem
-  offenen PR anstossen, statt ihn am Umschalten hängen zu lassen. Gemessen ist
-  keiner von beiden — welcher trägt, ist offen.
+  offenen PR anstossen, statt ihn am Umschalten hängen zu lassen. Der erste ist
+  seit #112 gemessen und trägt — nachzulesen am Ende dieses Abschnitts; der
+  zweite bleibt offen.
 - **Wer zum Warten rät, liest vorher `merged_at`.** Am 22.11. und am
   24.11.2026 wurde hier zweimal zum Warten geraten, als der Merge längst
   erfolgt war — beide Male gestützt auf ein leeres `get_comments`. Dessen
@@ -817,6 +819,39 @@ unter dem Band sehen aus, als sei es gewandert — so, wie sich neun eng
 liegende Läufe wie eine Regel lesen. Es ist dieselbe Versuchung, nur
 andersherum, und die Schwelle ist nicht ihre Antwort, sondern bloss die
 Stelle, an der wieder nachgesehen wird.
+
+**Die Schwelle ist sofort gefallen, auf dem PR, der sie eingeführt hat.** #112
+trug genau diese Absätze nach `main`, und sein eigener Lauf dauerte 45
+Sekunden: der dritte unter dem Band, nach 36 s und 33 s. Damit beschreibt das
+Band von 47 s bis 1 min 01 s die elf Läufe bis zum 24.11.2026 — und keinen der
+drei vom 14.12. Die Zeile steht oben in der Tabelle.
+
+**Ob das ein neues Band ist, bleibt ungemessen.** Drei Läufe eines einzigen
+Tages können ebenso gut einen Tag messen wie eine Verschiebung. Belegt ist nur
+das Negative: Das alte Band sagt nichts mehr voraus. Genau dafür war die
+Schwelle da, und mehr gibt sie auch nicht her. Eingetragen wird ab hier
+deshalb, was die Verschiebung beendete — ein Lauf **wieder im Band oder
+darüber** — oder ein Lauf **unter 33 s**.
+
+**Und zum ersten Mal stand das Urteil vor dem Merge.** Auf #112 wurde der
+Entwurf um 14:19:20 auf «ready» gesetzt, der Statuskommentar erschien um
+14:19:33, das Urteil stand um 14:20:18, und gemergt wurde um 14:20:46 — 28
+Sekunden später, mit «completed» und leerem `get_reviews` vor Augen. In die
+Merge-Tabelle passt dieser Lauf nicht: Ihre letzte Spalte misst, wie weit der
+Merge dem Urteil vorausging, und hier ging er ihm nach.
+
+Zugefallen ist die Reihenfolge nicht, gewartet wurde absichtlich. Damit ist
+die offene Frage aus dem zweiten Handgriff zur Hälfte beantwortet: Zwischen
+«ready» und Merge verstreichen zu lassen trägt. Eine Minute war dafür nicht
+nötig — nach **dreizehn Sekunden** stand der Kommentar da. Der andere Weg,
+`@codex review` auf dem offenen PR, bleibt ungemessen.
+
+**Ein Vorbehalt zu der Zahl.** Die Statustabelle führt eigene Zeitstempel:
+«Running since 14:19:28.78», «Completed 14:20:17.58» — das sind 49 s, während
+`created_at` bis `updated_at` 45 s ergibt. Die vier Sekunden sind der Versatz
+zwischen dem Lauf und dem Schreiben des Kommentars. Die Tabelle oben misst
+durchgehend `created_at` bis `updated_at`; wer die Zahl aus der Statustabelle
+nimmt, mischt zwei Massstäbe und verschiebt jede Spanne um ein paar Sekunden.
 
 ### Wenn zwei Agenten dasselbe tun
 

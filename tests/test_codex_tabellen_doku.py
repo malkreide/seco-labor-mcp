@@ -57,6 +57,7 @@ _ZAHLWORT = {
     10: "zehn",
     11: "elf",
     12: "zwölf",
+    13: "dreizehn",
 }
 
 
@@ -785,8 +786,8 @@ _SCHWELLE = re.compile(
 )
 
 _SCHWELLE_REGEL = re.compile(
-    r"wenn er \*\*der (?P<ordnungszahl>\w+) unter dem Band\*\* ist [^*]*"
-    r"oder wenn er \*\*unter (?P<grenze>\d+) s\*\* fällt"
+    r"was die Verschiebung beendete — ein Lauf \*\*wieder im Band oder "
+    r"darüber\*\* — oder ein Lauf \*\*unter (?P<grenze>\d+) s\*\*"
 )
 
 # Nur die Zahlen, die ein naechster tiefer Lauf ueberhaupt erreichen kann.
@@ -813,8 +814,9 @@ def _schwelle() -> tuple[dict[str, str], dict[str, str]]:
     )
     regel = _SCHWELLE_REGEL.search(roh)
     assert regel, (
-        "Die Schwelle selbst steht nicht mehr in der Form «wenn er **der X "
-        "unter dem Band** ist … oder wenn er **unter N s** fällt»."
+        "Die Schwelle selbst steht nicht mehr in der Form «was die "
+        "Verschiebung beendete — ein Lauf **wieder im Band oder darüber** — "
+        "oder ein Lauf **unter N s**»."
     )
     return lauf.groupdict(), regel.groupdict()
 
@@ -862,25 +864,159 @@ def test_der_lauf_unter_der_schwelle_steht_in_keiner_tabelle() -> None:
 def test_die_schwelle_nennt_die_zahlen_der_reihe() -> None:
     """Die eigentliche Zusicherung: Die Grenze ist an Gemessenem verankert.
 
-    Die Sekundenzahl ist die des Laufs, der sie gesetzt hat; die Ordnungszahl
-    zaehlt, was unter dem Band schon beobachtet ist — die Zeilen der Tabelle
-    plus den nicht eingetragenen Lauf. Ohne diese beiden Rechnungen waere die
-    Schwelle eine Zahl, die der Absatz ueber sich selbst behauptet.
+    Die Sekundenzahl der Schwelle ist die kleinste, die der Abschnitt ueberhaupt
+    kennt — die Zeilen der Tabelle und der nicht eingetragene Lauf zusammen.
+    Ohne diese Rechnung waere sie eine Zahl, die der Absatz ueber sich selbst
+    behauptet.
+
+    Die zaehlende Haelfte der Schwelle ist weg, weil sie gefallen ist; was an
+    ihre Stelle trat, pruefen die Zusicherungen zur Verschiebung weiter unten.
     """
     lauf, regel = _schwelle()
-    assert int(regel["grenze"]) == int(lauf["sek"]), (
-        f"Die Schwelle nennt {regel['grenze']} s, der Lauf lief "
-        f"{lauf['sek']} s. Zwei Zahlen fuer dieselbe Grenze."
+    bekannt = [_dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)] + [int(lauf["sek"])]
+    assert int(regel["grenze"]) == min(bekannt), (
+        f"Die Schwelle nennt {regel['grenze']} s, der kuerzeste bekannte Lauf "
+        f"liegt bei {min(bekannt)} s."
     )
 
-    in_tabelle = sum(1 for z in _tabelle(_LAUFZEIT) if _dauer_sek(z["Dauer"]) < _ENG_VON)
-    assert in_tabelle >= 1, (
-        "Kein Lauf unter dem Band in der Tabelle — dann zaehlt die "
-        "Ordnungszahl der Schwelle ins Leere."
+
+# ----------------------------------------------------------------------------
+# Die beiden Funde von #112 (14.12.2026)
+#
+# Erstens ist die Schwelle von oben sofort gefallen, auf dem PR, der sie
+# eingeführt hat: 45 s, der dritte Lauf unter dem Band. Zweitens stand zum
+# ersten Mal der ganzen Reihe das Urteil VOR dem Merge — nicht zufaellig,
+# sondern weil gewartet wurde.
+#
+# Beides laesst sich gegen die Tabellen rechnen, und das dritte Stueck,
+# der Vorbehalt zu den zwei Massstaeben, gegen sich selbst: Die zitierten
+# Zeitstempel der Statustabelle muessen die Zahl ergeben, die daneben steht.
+# ----------------------------------------------------------------------------
+
+_VOR_DEM_MERGE = re.compile(
+    r"Auf (?P<pr>#\d+) wurde der Entwurf um (?P<ready>\d\d:\d\d:\d\d) auf "
+    r"«ready» gesetzt, der Statuskommentar erschien um "
+    r"(?P<kommentar>\d\d:\d\d:\d\d), das Urteil stand um "
+    r"(?P<urteil>\d\d:\d\d:\d\d), und gemergt wurde um "
+    r"(?P<merge>\d\d:\d\d:\d\d) — (?P<abstand>\d+) Sekunden später"
+)
+
+_VERSCHIEBUNG = re.compile(
+    r"sein eigener Lauf dauerte (?P<sek>\d+) Sekunden: der "
+    r"(?P<ordnungszahl>\w+) unter dem Band, nach (?P<a>\d+) s und (?P<b>\d+) s"
+)
+
+_MASSSTAEBE = re.compile(
+    r"«Running since (?P<start>[\d:.]+)», «Completed (?P<ende>[\d:.]+)» — das "
+    r"sind (?P<tabelle>\d+) s, während `created_at` bis `updated_at` "
+    r"(?P<api>\d+) s ergibt\. Die (?P<diff>\w+) Sekunden"
+)
+
+
+def _genau_einer(regex: re.Pattern[str], was: str) -> dict[str, str]:
+    """Einen Absatz lesen, oder laut scheitern — nie leer durchgehen."""
+    roh = " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split())
+    treffer = regex.search(roh)
+    assert treffer, f"{was} steht nicht mehr in der Form, die dieser Test liest."
+    return treffer.groupdict()
+
+
+def _sek_genau(uhrzeit: str) -> float:
+    """Wie `_sek`, aber mit Bruchteilen — die Statustabelle schreibt sie."""
+    stunde, minute, sekunde = uhrzeit.split(":")
+    return int(stunde) * 3600 + int(minute) * 60 + float(sekunde)
+
+
+def test_das_urteil_stand_wirklich_vor_dem_merge() -> None:
+    """Die neue Form, gegen die Zeiten des Satzes und gegen beide Tabellen.
+
+    Kippt die Reihenfolge, ist es keine neue Form mehr, sondern die zwoelfte
+    Instanz der alten — dann gehoert der Lauf in die Merge-Tabelle und der
+    Absatz gestrichen.
+    """
+    fall = _genau_einer(_VOR_DEM_MERGE, "Der Satz zum Urteil vor dem Merge")
+    assert _sek(fall["urteil"]) < _sek(fall["merge"]), (
+        f"{fall['pr']}: Das Urteil liegt nicht vor dem Merge."
     )
-    naechster = in_tabelle + 1 + 1  # Tabelle + der nicht eingetragene + der naechste
-    assert _ORDNUNGSZAHL[naechster] == regel["ordnungszahl"], (
-        f"Unter dem Band stehen {in_tabelle} Laeufe in der Tabelle und einer "
-        f"daneben; der naechste waere der {_ORDNUNGSZAHL[naechster]}. Der "
-        f"Absatz sagt «der {regel['ordnungszahl']}»."
+    gerechnet = _sek(fall["merge"]) - _sek(fall["urteil"])
+    assert gerechnet == int(fall["abstand"]), (
+        f"{fall['pr']}: {fall['urteil']} bis {fall['merge']} sind {gerechnet} s, "
+        f"der Satz sagt {fall['abstand']} s"
+    )
+
+    # Der Lauf steht in der Laufzeit-Tabelle und darf nicht in der
+    # Merge-Tabelle stehen: Deren letzte Spalte misst, wie weit der Merge dem
+    # Urteil vorausging, und das waere hier negativ.
+    zeile = [z for z in _tabelle(_LAUFZEIT) if z["PR"] == fall["pr"]]
+    assert len(zeile) == 1, f"{fall['pr']} steht {len(zeile)}x in der Laufzeit-Tabelle."
+    assert (zeile[0]["Start (UTC)"], zeile[0]["Ende (UTC)"]) == (
+        fall["kommentar"],
+        fall["urteil"],
+    ), f"{fall['pr']}: Absatz und Tabellenzeile nennen verschiedene Zeiten."
+    assert fall["pr"] not in {z["PR"] for z in _tabelle(_MERGE)}, (
+        f"{fall['pr']} steht in der Merge-Tabelle, obwohl der Merge dem Urteil "
+        "nachging — die Spalte «Merge vor dem Urteil um» waere negativ."
+    )
+
+    # Und die Zahl, auf der die halbe Antwort steht: so lange dauerte es, bis
+    # ueberhaupt etwas dastand, worauf man sehen konnte.
+    wartezeit = _sek(fall["kommentar"]) - _sek(fall["ready"])
+    satz = f"nach **{_ZAHLWORT[wartezeit]} Sekunden** stand der Kommentar da"
+    assert satz in " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split()), (
+        f"Zwischen «ready» und Kommentar lagen {wartezeit} s. In CLAUDE.md nicht gefunden: «{satz}»"
+    )
+
+
+def test_die_verschiebung_zaehlt_die_laeufe_unter_dem_band() -> None:
+    """«Der dritte unter dem Band», aus Tabelle und Fliesstext zusammengezaehlt.
+
+    Die drei Zahlen im Satz muessen genau die Laeufe sein, die der Abschnitt
+    unter dem Band kennt — die Zeilen der Tabelle und den nicht eingetragenen.
+    Faellt einer weg oder kommt einer hinzu, ist die Ordnungszahl falsch, und
+    mit ihr die Behauptung, das Band beschreibe die Reihe nicht mehr.
+    """
+    fund = _genau_einer(_VERSCHIEBUNG, "Der Satz zur Verschiebung")
+    nicht_eingetragen, _ = _schwelle()
+
+    genannt = sorted(int(fund[s]) for s in ("sek", "a", "b"))
+    bekannt = sorted(
+        [_dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT) if _dauer_sek(z["Dauer"]) < _ENG_VON]
+        + [int(nicht_eingetragen["sek"])]
+    )
+    assert genannt == bekannt, f"Der Satz nennt {genannt} unter dem Band, gemessen sind {bekannt}."
+    assert _ORDNUNGSZAHL[len(bekannt)] == fund["ordnungszahl"], (
+        f"Unter dem Band liegen {len(bekannt)} Laeufe, das waere der "
+        f"{_ORDNUNGSZAHL[len(bekannt)]}. Der Satz sagt «der {fund['ordnungszahl']}»."
+    )
+    assert int(fund["sek"]) == max(genannt), (
+        "Der Lauf, der die Schwelle ausgeloest hat, ist nicht der oberste der "
+        "drei — dann ist die Aufzaehlung «nach X und Y» verkehrt herum."
+    )
+
+
+def test_die_beiden_massstaebe_gehen_um_den_versatz_auseinander() -> None:
+    """Der Vorbehalt, gegen die zitierten Zeitstempel selbst gerechnet.
+
+    Zwei Quellen nennen dieselbe Laufzeit verschieden. Der Absatz behauptet
+    einen Versatz; geprueft wird, dass die zitierten Zeitstempel ihn hergeben
+    und dass die API-Zahl die der Tabelle ist.
+    """
+    fall = _genau_einer(_MASSSTAEBE, "Der Vorbehalt zu den zwei Massstaeben")
+    aus_zitat = round(_sek_genau(fall["ende"]) - _sek_genau(fall["start"]))
+    assert aus_zitat == int(fall["tabelle"]), (
+        f"Die zitierten Zeitstempel ergeben {aus_zitat} s, der Satz sagt {fall['tabelle']} s."
+    )
+
+    versatz = int(fall["tabelle"]) - int(fall["api"])
+    assert versatz > 0, "Die Statustabelle meldet nicht mehr die laengere Dauer."
+    assert _ZAHLWORT[versatz] == fall["diff"], (
+        f"Der Versatz ist {versatz} s, der Satz sagt «{fall['diff']}»."
+    )
+
+    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)}
+    vor_dem_merge = _genau_einer(_VOR_DEM_MERGE, "Der Satz zum Urteil vor dem Merge")
+    assert dauern[vor_dem_merge["pr"]] == int(fall["api"]), (
+        f"Die Tabelle fuehrt {vor_dem_merge['pr']} mit "
+        f"{dauern[vor_dem_merge['pr']]} s, der Vorbehalt nennt {fall['api']} s "
+        "als die Zahl aus `created_at`/`updated_at`."
     )
