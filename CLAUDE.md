@@ -796,6 +796,28 @@ Was er kostet, ist die Kante: Nicht die Breite des Bandes war die Versuchung,
 sondern dass seine Ränder mehrfach genau getroffen wurden. Zweimal 47 s sahen
 wie ein Boden aus, und elf Sekunden tiefer war keiner.
 
+**Und die Kante bekommt eine Schwelle: #111 ist nicht eingetragen.** Am
+14.12.2026, keine drei Stunden nach #110, lief Codex in 33 Sekunden durch —
+Merge 13:12:44, Kommentar 13:12:56, Urteil 13:13:29, befundlos. Nach dem
+Wortlaut der Regel ist das eine Abweichung: wieder unter der Kante, und die
+kleinste Laufzeit der Reihe verschöbe sich um drei Sekunden. Nach der Sache
+ist es keine. #110 hat das Bild verändert — eine zweimal getroffene Kante war
+kein Boden; #111 bestätigt dieselbe Lesart, und drei Sekunden sind der
+dünnste Erkenntniswert, den die Reihe je hatte.
+
+Für die Laufzeit gilt deshalb ab hier eine Schwelle statt der blossen Kante.
+Eingetragen wird ein tiefer Lauf, wenn er **der dritte unter dem Band** ist —
+dann hat sich nicht die Kante verschoben, sondern das Band — oder wenn er
+**unter 33 s** fällt. Die anderen beiden Fälle der Regel bleiben unberührt:
+ein Befund, eine Spanne über dreizehn Sekunden, eine Form, die hier nicht
+steht.
+
+Was diese Schwelle **nicht** darf, ist als Befund gelesen werden. Zwei Läufe
+unter dem Band sehen aus, als sei es gewandert — so, wie sich neun eng
+liegende Läufe wie eine Regel lesen. Es ist dieselbe Versuchung, nur
+andersherum, und die Schwelle ist nicht ihre Antwort, sondern bloss die
+Stelle, an der wieder nachgesehen wird.
+
 ### Wenn zwei Agenten dasselbe tun
 
 Vor dem Anlegen eines Branches mit vorgegebenem Namen prüfen, ob es ihn schon

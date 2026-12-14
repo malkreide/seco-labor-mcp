@@ -762,3 +762,125 @@ def test_die_abweichung_steht_zu_recht_nicht_in_der_merge_tabelle() -> None:
     assert fall["pr"] not in {z["PR"] for z in _tabelle(_MERGE)}, (
         f"{fall['pr']} steht in der Merge-Tabelle, obwohl der Absatz sagt, er stehe dort nicht."
     )
+
+
+# ----------------------------------------------------------------------------
+# Die Schwelle unter der Kante (14.12.2026)
+#
+# #111 lief drei Sekunden unter #110 und ist nicht eingetragen: nach dem
+# Wortlaut eine Abweichung, nach der Sache eine Bestaetigung. Der Absatz
+# ersetzt fuer die Laufzeit die blosse Kante durch zwei benannte Ausloeser.
+# Pruefbar daran ist dreierlei — dass die Zahlen des Satzes aufgehen, dass der
+# Lauf wirklich in keiner Tabelle steht, und dass die Schwelle dieselbe Zahl
+# nennt wie der Lauf, der sie gesetzt hat. Driften die beiden auseinander,
+# steht in CLAUDE.md eine Grenze, die zu nichts gemessen ist.
+# ----------------------------------------------------------------------------
+
+_SCHWELLE = re.compile(
+    r"\*\*Und die Kante bekommt eine Schwelle: (?P<pr>#\d+) ist nicht "
+    r"eingetragen\.\*\*[^—]*lief Codex in (?P<sek>\d+) Sekunden durch — "
+    r"Merge (?P<merge>\d\d:\d\d:\d\d), "
+    r"Kommentar (?P<kommentar>\d\d:\d\d:\d\d), "
+    r"Urteil (?P<urteil>\d\d:\d\d:\d\d), befundlos\."
+)
+
+_SCHWELLE_REGEL = re.compile(
+    r"wenn er \*\*der (?P<ordnungszahl>\w+) unter dem Band\*\* ist [^*]*"
+    r"oder wenn er \*\*unter (?P<grenze>\d+) s\*\* fällt"
+)
+
+# Nur die Zahlen, die ein naechster tiefer Lauf ueberhaupt erreichen kann.
+# Ein fehlender Schluessel ist ein Fehlschlag mit KeyError und kein stilles
+# Durchgehen: Wer die zwoelfte Zeile unter dem Band eintraegt, soll hier
+# anstossen.
+_ORDNUNGSZAHL = {2: "zweite", 3: "dritte", 4: "vierte", 5: "fünfte", 6: "sechste"}
+
+
+def _schwelle() -> tuple[dict[str, str], dict[str, str]]:
+    """Den nicht eingetragenen Lauf und die Schwelle aus dem Fliesstext lesen.
+
+    Beide muessen da sein. Fehlt einer, ist das ein Fehlschlag und kein leeres
+    Ergebnis — sonst liefen die Zusicherungen darunter leer durch.
+    """
+    roh = " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split())
+    lauf = _SCHWELLE.search(roh)
+    assert lauf, (
+        "Der Satz zum nicht eingetragenen Lauf steht nicht mehr in der Form, "
+        "die dieser Test liest. Erwartet wird: «**Und die Kante bekommt eine "
+        "Schwelle: #N ist nicht eingetragen.** … lief Codex in S Sekunden "
+        "durch — Merge hh:mm:ss, Kommentar hh:mm:ss, Urteil hh:mm:ss, "
+        "befundlos.»"
+    )
+    regel = _SCHWELLE_REGEL.search(roh)
+    assert regel, (
+        "Die Schwelle selbst steht nicht mehr in der Form «wenn er **der X "
+        "unter dem Band** ist … oder wenn er **unter N s** fällt»."
+    )
+    return lauf.groupdict(), regel.groupdict()
+
+
+def test_der_erkenner_findet_die_schwelle() -> None:
+    """Kontrolle vor der Messung — und die Zahlen des Satzes gegen sich selbst."""
+    lauf, _ = _schwelle()
+    gerechnet = _sek(lauf["urteil"]) - _sek(lauf["kommentar"])
+    assert gerechnet == int(lauf["sek"]), (
+        f"{lauf['pr']}: {lauf['kommentar']} bis {lauf['urteil']} sind "
+        f"{gerechnet} s, der Satz sagt {lauf['sek']} s"
+    )
+    assert _sek(lauf["urteil"]) > _sek(lauf["merge"]), (
+        f"{lauf['pr']}: Das Urteil liegt nicht nach dem Merge — dann ist der "
+        "Lauf eine neue Form und keine blosse Bestaetigung."
+    )
+
+
+def test_der_lauf_unter_der_schwelle_steht_in_keiner_tabelle() -> None:
+    """«Nicht eingetragen» gegen die Tabellen gemessen, nicht gegen den Satz.
+
+    Mitgeprueft ist die Begruendung: Auf der Merge-Seite bleibt der Lauf
+    innerhalb der Spanne, die die Tabelle aufspannt. Waere er es nicht, muesste
+    er dort eingetragen werden, gleichgueltig wie kurz er lief.
+    """
+    lauf, _ = _schwelle()
+    gefuehrt = [
+        name
+        for name, kopf in (("Laufzeit-Tabelle", _LAUFZEIT), ("Merge-Tabelle", _MERGE))
+        if lauf["pr"] in {z["PR"] for z in _tabelle(kopf)}
+    ]
+    assert not gefuehrt, (
+        f"{lauf['pr']} steht in {gefuehrt}, obwohl der Absatz sagt, der Lauf sei nicht eingetragen."
+    )
+
+    abstand = _sek(lauf["kommentar"]) - _sek(lauf["merge"])
+    von, bis = _spanne_merge_bis_kommentar()
+    assert von <= abstand <= bis, (
+        f"{lauf['pr']}: Der Abstand Merge bis Kommentar ({abstand} s) liegt "
+        f"ausserhalb der Spanne der Tabelle ({von}–{bis} s) — dann ist der "
+        "Lauf auf dieser Seite sehr wohl eine Abweichung."
+    )
+
+
+def test_die_schwelle_nennt_die_zahlen_der_reihe() -> None:
+    """Die eigentliche Zusicherung: Die Grenze ist an Gemessenem verankert.
+
+    Die Sekundenzahl ist die des Laufs, der sie gesetzt hat; die Ordnungszahl
+    zaehlt, was unter dem Band schon beobachtet ist — die Zeilen der Tabelle
+    plus den nicht eingetragenen Lauf. Ohne diese beiden Rechnungen waere die
+    Schwelle eine Zahl, die der Absatz ueber sich selbst behauptet.
+    """
+    lauf, regel = _schwelle()
+    assert int(regel["grenze"]) == int(lauf["sek"]), (
+        f"Die Schwelle nennt {regel['grenze']} s, der Lauf lief "
+        f"{lauf['sek']} s. Zwei Zahlen fuer dieselbe Grenze."
+    )
+
+    in_tabelle = sum(1 for z in _tabelle(_LAUFZEIT) if _dauer_sek(z["Dauer"]) < _ENG_VON)
+    assert in_tabelle >= 1, (
+        "Kein Lauf unter dem Band in der Tabelle — dann zaehlt die "
+        "Ordnungszahl der Schwelle ins Leere."
+    )
+    naechster = in_tabelle + 1 + 1  # Tabelle + der nicht eingetragene + der naechste
+    assert _ORDNUNGSZAHL[naechster] == regel["ordnungszahl"], (
+        f"Unter dem Band stehen {in_tabelle} Laeufe in der Tabelle und einer "
+        f"daneben; der naechste waere der {_ORDNUNGSZAHL[naechster]}. Der "
+        f"Absatz sagt «der {regel['ordnungszahl']}»."
+    )
