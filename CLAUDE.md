@@ -653,11 +653,14 @@ auf, ist das kein Widerspruch, sondern das Ende der Spanne.
 | #100 | 22.11.2026 | 18:59:43 | 19:00:38 | 55 s |
 | #101 | 24.11.2026 | 03:44:51 | 03:46:11 | 1 min 20 s |
 | #102 | 24.11.2026 | 04:15:11 | 04:15:58 | 47 s |
+| #110 | 14.12.2026 | 10:59:39 | 11:00:15 | 36 s |
 
-Faktor vier zwischen dem längsten und dem kürzesten, ohne dass sich am Repo
-etwas geändert hätte. Neun der elf Läufe liegen dabei zwischen 47 s und
-1 min 01 s; darüber liegen nur #101 mit 1 min 20 s und #73 mit 3 min 11 s.
-Die untere Kante ist zweimal getroffen: #75 und #102 liegen beide bei 47 s.
+Faktor fünf zwischen dem längsten und dem kürzesten, ohne dass sich am Repo
+etwas geändert hätte. Neun der zwölf Läufe liegen dabei zwischen 47 s und
+1 min 01 s; darüber liegen nur #101 mit 1 min 20 s und #73 mit 3 min 11 s,
+darunter nur #110 mit 36 s. Die untere Kante des Bandes war zweimal getroffen
+— #75 und #102 liegen beide bei 47 s —, und gerade das machte sie nicht zum
+Boden: #110 unterbot sie um elf Sekunden.
 Diese Häufung ist keine Zusage, sondern die Versuchung: Gerade weil so viele
 Messungen so eng beieinanderliegen, liest sich die nächste wie eine Regel —
 und #73 zeigt, dass es keine ist. Eine Regel wie «vier Minuten warten, dann
@@ -744,12 +747,12 @@ Vier Handgriffe daraus:
 - **Ein geschlossener PR ist kein Grund, nicht mehr hinzusehen.** Der Lauf
   läuft nach dem Merge weiter und reicht sein Ergebnis auch dann noch ein.
 
-**Die Reihe ist geschlossen.** Zwölf Läufe sind gemessen. Die ersten acht haben
-die drei Befunde dieses Abschnitts getragen — die abwesende Befundlos-Meldung,
-die untaugliche Laufzeit, das Urteil nach dem Merge. Die neunte bis zwölfte
-haben je eine Zahl verschoben und sonst bestätigt, was schon dastand. Damit
-wächst die Reihe schneller als ihr Erkenntniswert, und eine dreizehnte Zeile
-wäre vor allem Pflege.
+**Die Reihe ist geschlossen.** Zwölf Läufe waren am 24.11.2026 gemessen. Die
+ersten acht haben die drei Befunde dieses Abschnitts getragen — die abwesende
+Befundlos-Meldung, die untaugliche Laufzeit, das Urteil nach dem Merge. Die
+neunte bis zwölfte haben je eine Zahl verschoben und sonst bestätigt, was schon
+dastand. Damit wächst die Reihe schneller als ihr Erkenntniswert, und eine
+dreizehnte Zeile wäre vor allem Pflege.
 
 Ab hier wird deshalb nur noch nachgetragen, was **abweicht**:
 
@@ -773,6 +776,25 @@ befundlos. Alles im Band, alles in der Spanne, keine neue Form — nur der
 Abstand zum Lauf-Start war mit zwei Sekunden der knappste der Reihe, und auch
 das ist keine neue Form, sondern deren siebte Instanz. Die Zahlen stehen hier,
 damit niemand die Reihe für bei #102 abgebrochen hält.
+
+**Und die erste Abweichung steht: #110.** Am 14.12.2026 lief Codex in 36
+Sekunden durch — Kommentar 10:59:39, Urteil 11:00:15, befundlos — und unterbot
+damit die untere Kante, die #75 und #102 zweimal getroffen hatten, um elf
+Sekunden. Die Zeile steht oben in der Laufzeit-Tabelle; mit ihr sind die Sätze
+darüber neu gerechnet, Faktor fünf statt vier und neun von zwölf Läufen im
+Band statt neun von elf.
+
+In die Merge-Tabelle ist derselbe Lauf **nicht** eingetragen, obwohl auch dort
+das Urteil erst nach dem Merge stand. Genau das ist der Grund: Zehn Sekunden
+zwischen Merge (10:59:29) und Kommentar liegen innerhalb der Spanne, die dort
+schon elfmal steht, und die zwei Sekunden zwischen «ready» (10:59:27) und
+Merge sind derselbe Ablauf wie auf #99 und #101. Bestätigung wird nicht
+nachgetragen, Abweichung schon — und dieser Lauf ist beides zugleich, je
+nachdem, welche Tabelle man aufschlägt.
+
+Was er kostet, ist die Kante: Nicht die Breite des Bandes war die Versuchung,
+sondern dass seine Ränder mehrfach genau getroffen wurden. Zweimal 47 s sahen
+wie ein Boden aus, und elf Sekunden tiefer war keiner.
 
 ### Wenn zwei Agenten dasselbe tun
 
