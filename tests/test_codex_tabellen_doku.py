@@ -58,6 +58,7 @@ _ZAHLWORT = {
     11: "elf",
     12: "zwölf",
     13: "dreizehn",
+    14: "vierzehn",
 }
 
 
@@ -1019,4 +1020,241 @@ def test_die_beiden_massstaebe_gehen_um_den_versatz_auseinander() -> None:
         f"Die Tabelle fuehrt {vor_dem_merge['pr']} mit "
         f"{dauern[vor_dem_merge['pr']]} s, der Vorbehalt nennt {fall['api']} s "
         "als die Zahl aus `created_at`/`updated_at`."
+    )
+
+
+# ----------------------------------------------------------------------------
+# Die beiden Funde von #113 (14.12.2026)
+#
+# Erstens ist die Absage von #100 wiedergekommen, und das Fenster schloss sich
+# diesmal nach 75 statt nach 17 Minuten. Zweitens liegt der Lauf mit 50 s
+# wieder im Band — die Bedingung, die #112 selbst formuliert hatte.
+#
+# Gerechnet wird beides gegen die Tabellen und gegen die Absaetze zum ERSTEN
+# Fall: Die Spanne von #100 steht dort als zwei Uhrzeiten, und der Satz hier
+# behauptet ihre Differenz. Driftet eine der beiden Seiten, faellt es auf.
+# ----------------------------------------------------------------------------
+
+_ABSAGE_WIEDER = re.compile(
+    r"Am [\d.]+ stand auf (?P<pr>#\d+) wortgleich dieselbe Meldung: Entwurf "
+    r"eröffnet (?P<eroeffnet>\d\d:\d\d:\d\d), Absage (?P<absage>\d\d:\d\d:\d\d), "
+    r"«ready» (?P<ready>\d\d:\d\d:\d\d), Statuskommentar "
+    r"(?P<kommentar>\d\d:\d\d:\d\d), Urteil (?P<urteil>\d\d:\d\d:\d\d) — "
+    r"befundlos, auf demselben Head\. Zwischen Absage und Statuskommentar "
+    r"liegen damit \*\*(?P<fenster>\d+) Sekunden\*\*; auf (?P<vergleich>#\d+) "
+    r"waren es (?P<alt>\d+ min \d+ s)\."
+)
+
+_ABSAGE_MERGE = re.compile(
+    r"Gemergt wurde (?P<merge>\d\d:\d\d:\d\d) — (?P<nach_ready>\w+) Sekunden "
+    r"nach «ready» und (?P<vor_kommentar>\w+) Sekunden, bevor der "
+    r"Statuskommentar überhaupt existierte"
+)
+
+# Die zwei Uhrzeiten des ersten Falls, jede aus ihrem eigenen Absatz.
+_ABSAGE_ERSTE = re.compile(
+    r"Am [\d.]+ um (?P<absage>\d\d:\d\d:\d\d) UTC stand auf PR (?P<pr>#\d+) "
+    r"statt des Statuskommentars dies"
+)
+_ABSAGE_ERSTE_LAUF = re.compile(
+    r"(?P<pr>#\d+) wurde um \d\d:\d\d:\d\d auf «ready» gesetzt; der Lauf "
+    r"startete um \d\d:\d\d:\d\d, der Statuskommentar erschien um "
+    r"(?P<kommentar>\d\d:\d\d:\d\d)"
+)
+
+_BAND_ZURUECK = re.compile(
+    r"\*\*Und das Band war am selben Tag wieder da: (?P<pr>#\d+)\.\*\* Am "
+    r"[\d.]+ lief Codex in (?P<sek>\d+) Sekunden durch — Kommentar "
+    r"(?P<kommentar>\d\d:\d\d:\d\d), Urteil (?P<urteil>\d\d:\d\d:\d\d), "
+    r"befundlos\."
+)
+
+_NEUE_GRENZEN = re.compile(
+    r"(?P<zeilen>\w+) Zeilen liegen jetzt zwischen (?P<tab_min>\d+) s und "
+    r"(?P<tab_max>\d+ min \d+ s), und mit dem nicht eingetragenen "
+    r"(?P<nicht>#\d+) reicht das Gemessene bis (?P<mess_min>\d+) s hinunter"
+)
+_NEUE_REGEL = re.compile(
+    r"nur noch ein Lauf \*\*unter (?P<unten>\d+) s\*\* oder \*\*über "
+    r"(?P<oben>\d+ min \d+ s)\*\*"
+)
+
+
+def test_die_zweite_absage_rechnet_sich_auf() -> None:
+    """Der zweite Absage-Fall gegen seine eigenen Zeiten und gegen den ersten.
+
+    Drei Dinge haengen daran. Die Fensterbreite ist die Differenz zweier
+    Uhrzeiten im selben Satz. Die Reihenfolge ist die Behauptung des Absatzes:
+    Absage auf dem Eroeffnen, Lauf auf «ready» — kippt sie, traegt die
+    Ausloeser-Lesart nicht mehr. Und die Spanne des ERSTEN Falls wird nicht
+    abgeschrieben, sondern aus dessen eigenen Absaetzen nachgerechnet.
+    """
+    fall = _genau_einer(_ABSAGE_WIEDER, "Der Satz zur zweiten Absage")
+    text = " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split())
+
+    fenster = _sek(fall["kommentar"]) - _sek(fall["absage"])
+    assert fenster == int(fall["fenster"]), (
+        f"{fall['pr']}: {fall['absage']} bis {fall['kommentar']} sind "
+        f"{fenster} s, der Satz sagt {fall['fenster']} s"
+    )
+    ueberschrift = f"schloss sich das Fenster nach {fall['fenster']} Sekunden"
+    assert ueberschrift in text, f"In CLAUDE.md nicht gefunden: «{ueberschrift}»"
+
+    folge = ("eroeffnet", "absage", "ready", "kommentar", "urteil")
+    zeiten = [_sek(fall[name]) for name in folge]
+    assert zeiten == sorted(zeiten), (
+        f"{fall['pr']}: Die Zeiten stehen nicht in der Reihenfolge "
+        f"{folge} — dann sitzt die Absage nicht auf dem Eroeffnen des "
+        "Entwurfs und der Lauf nicht auf «ready», und der Absatz behauptet "
+        "eine Paarung, die seine eigenen Zahlen nicht hergeben."
+    )
+
+    zeile = [z for z in _tabelle(_LAUFZEIT) if z["PR"] == fall["pr"]]
+    assert len(zeile) == 1, f"{fall['pr']} steht {len(zeile)}x in der Laufzeit-Tabelle."
+    assert (zeile[0]["Start (UTC)"], zeile[0]["Ende (UTC)"]) == (
+        fall["kommentar"],
+        fall["urteil"],
+    ), f"{fall['pr']}: Absatz und Tabellenzeile nennen verschiedene Zeiten."
+
+    erste = _genau_einer(_ABSAGE_ERSTE, "Der Satz zur ersten Absage")
+    erste_lauf = _genau_einer(_ABSAGE_ERSTE_LAUF, "Der Satz zum nachgeholten Lauf")
+    assert erste["pr"] == fall["vergleich"] == erste_lauf["pr"], (
+        f"Verglichen wird mit {fall['vergleich']}, die Absaetze zum ersten Fall "
+        f"handeln von {erste['pr']} und {erste_lauf['pr']}."
+    )
+    alt = _sek(erste_lauf["kommentar"]) - _sek(erste["absage"])
+    assert alt == _dauer_sek(fall["alt"]), (
+        f"{erste['pr']}: {erste['absage']} bis {erste_lauf['kommentar']} sind "
+        f"{alt} s, der Vergleich nennt {fall['alt']}"
+    )
+    assert alt > fenster, (
+        "Das Fenster des zweiten Falls ist nicht kuerzer als das des ersten — "
+        "dann ist der ganze Absatz gegenstandslos."
+    )
+
+
+def test_der_merge_lag_im_fenster_der_zweiten_absage() -> None:
+    """Der teure Teil: gemergt, bevor der Statuskommentar existierte.
+
+    Beide Zahlwoerter werden gegen die Uhrzeiten gerechnet. Mitgeprueft ist die
+    Begruendung dafuer, dass dieser Lauf NICHT in der Merge-Tabelle steht: Der
+    Abstand bleibt in deren Spanne.
+    """
+    fall = _genau_einer(_ABSAGE_WIEDER, "Der Satz zur zweiten Absage")
+    merge = _genau_einer(_ABSAGE_MERGE, "Der Satz zum Merge im Fenster")
+
+    nach_ready = _sek(merge["merge"]) - _sek(fall["ready"])
+    assert _ZAHLWORT[nach_ready] == merge["nach_ready"], (
+        f"Zwischen «ready» ({fall['ready']}) und Merge ({merge['merge']}) "
+        f"liegen {nach_ready} s, der Satz sagt «{merge['nach_ready']}»."
+    )
+    vor_kommentar = _sek(fall["kommentar"]) - _sek(merge["merge"])
+    assert _ZAHLWORT[vor_kommentar] == merge["vor_kommentar"], (
+        f"Zwischen Merge ({merge['merge']}) und Kommentar "
+        f"({fall['kommentar']}) liegen {vor_kommentar} s, der Satz sagt "
+        f"«{merge['vor_kommentar']}»."
+    )
+    assert vor_kommentar > 0, (
+        "Der Statuskommentar stand schon, als gemergt wurde — dann gab es das "
+        "Fenster nicht, das der Absatz beschreibt."
+    )
+
+    von, bis = _spanne_merge_bis_kommentar()
+    assert von <= vor_kommentar <= bis, (
+        f"Der Abstand Merge bis Kommentar ({vor_kommentar} s) liegt ausserhalb "
+        f"der Spanne der Merge-Tabelle ({von}–{bis} s) — dann ist der Lauf "
+        "dort sehr wohl nachzutragen."
+    )
+    assert fall["pr"] not in {z["PR"] for z in _tabelle(_MERGE)}, (
+        f"{fall['pr']} steht in der Merge-Tabelle, obwohl der Absatz sagt, "
+        "die Merge-Seite sei nicht nachgetragen."
+    )
+
+
+def test_der_lauf_im_band_beendet_die_verschiebung() -> None:
+    """«Wieder im Band» gegen das Band gerechnet, nicht gegen den Satz.
+
+    Der Absatz traegt nur, wenn die Dauer wirklich im Band liegt: Darunter waere
+    es der vierte Lauf unter dem Band und damit die Verschiebung, nicht ihr
+    Ende. Die Zahl «statt neun von dreizehn» im selben Satz ist ein Zitat des
+    vorigen Standes und wird bewusst nicht nachgerechnet — die lebende Haelfte
+    prueft `test_die_haeufung_und_der_ausreisser_stimmen`.
+    """
+    fund = _genau_einer(_BAND_ZURUECK, "Der Satz zum Lauf wieder im Band")
+    absage = _genau_einer(_ABSAGE_WIEDER, "Der Satz zur zweiten Absage")
+    assert fund["pr"] == absage["pr"], (
+        f"Die beiden Funde handeln von {fund['pr']} und {absage['pr']} — erwartet war derselbe PR."
+    )
+
+    gerechnet = _sek(fund["urteil"]) - _sek(fund["kommentar"])
+    assert gerechnet == int(fund["sek"]), (
+        f"{fund['pr']}: {fund['kommentar']} bis {fund['urteil']} sind "
+        f"{gerechnet} s, der Satz sagt {fund['sek']} s"
+    )
+    assert _ENG_VON <= gerechnet <= _ENG_BIS, (
+        f"{fund['pr']} liegt mit {gerechnet} s nicht im Band "
+        f"({_ENG_VON}–{_ENG_BIS} s) — dann beendet der Lauf die Verschiebung "
+        "nicht, sondern setzt sie fort."
+    )
+
+    zeile = [z for z in _tabelle(_LAUFZEIT) if z["PR"] == fund["pr"]]
+    assert len(zeile) == 1, f"{fund['pr']} steht {len(zeile)}x in der Laufzeit-Tabelle."
+    assert _dauer_sek(zeile[0]["Dauer"]) == gerechnet, (
+        f"{fund['pr']}: Die Tabelle fuehrt {zeile[0]['Dauer']}, der Absatz {gerechnet} s."
+    )
+
+    eng = [
+        _dauer_sek(z["Dauer"])
+        for z in _tabelle(_LAUFZEIT)
+        if _ENG_VON <= _dauer_sek(z["Dauer"]) <= _ENG_BIS
+    ]
+    satz = f"{_ZAHLWORT[len(eng)]} von {_ZAHLWORT[len(_tabelle(_LAUFZEIT))]} Läufen im Band"
+    assert satz in " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split()), (
+        f"In CLAUDE.md nicht gefunden: «{satz}»"
+    )
+
+
+def test_die_neuen_grenzen_umschliessen_alles_gemessene() -> None:
+    """Die Grenzen der neuen Regel gegen Tabelle und nicht eingetragenen Lauf.
+
+    Die Regel sagt: eingetragen wird nur noch, was ausserhalb von allem liegt,
+    was gemessen ist. Das ist pruefbar — und mit ihm der Satz daneben, der
+    Tabelle und Gemessenes auseinanderhaelt. Faellt diese Unterscheidung weg,
+    ist die untere Grenze die der Tabelle, und #111 waere eine Abweichung,
+    obwohl es als keine eingetragen wurde.
+    """
+    grenzen = _genau_einer(_NEUE_GRENZEN, "Der Satz zu Tabelle und Gemessenem")
+    regel = _genau_einer(_NEUE_REGEL, "Die neue Eintragungsregel")
+    nicht_eingetragen, _ = _schwelle()
+
+    tab = [_dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)]
+    gemessen = tab + [int(nicht_eingetragen["sek"])]
+
+    assert _ZAHLWORT[len(tab)] == grenzen["zeilen"].lower(), (
+        f"Die Tabelle fuehrt {len(tab)} Zeilen, der Satz sagt «{grenzen['zeilen']}»."
+    )
+    assert int(grenzen["tab_min"]) == min(tab), (
+        f"Kuerzeste Tabellenzeile {min(tab)} s, der Satz sagt {grenzen['tab_min']} s."
+    )
+    assert _dauer_sek(grenzen["tab_max"]) == max(tab), (
+        f"Laengste Tabellenzeile {max(tab)} s, der Satz sagt {grenzen['tab_max']}."
+    )
+    assert grenzen["nicht"] == nicht_eingetragen["pr"], (
+        f"Der Satz nennt {grenzen['nicht']} als nicht eingetragen, die Schwelle "
+        f"handelt von {nicht_eingetragen['pr']}."
+    )
+    assert int(grenzen["mess_min"]) == min(gemessen), (
+        f"Kuerzester gemessener Lauf {min(gemessen)} s, der Satz sagt {grenzen['mess_min']} s."
+    )
+
+    assert int(regel["unten"]) == min(gemessen), (
+        f"Die Regel nennt {regel['unten']} s als untere Grenze, gemessen sind {min(gemessen)} s."
+    )
+    assert _dauer_sek(regel["oben"]) == max(gemessen), (
+        f"Die Regel nennt {regel['oben']} als obere Grenze, gemessen sind "
+        f"{_dauer_text(max(gemessen))}."
+    )
+    assert int(regel["unten"]) < min(tab), (
+        "Die untere Grenze ist die der Tabelle — dann traegt der Hinweis "
+        "daneben nichts, und der nicht eingetragene Lauf waere eine Abweichung."
     )
