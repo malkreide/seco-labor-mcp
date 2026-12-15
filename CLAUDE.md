@@ -75,6 +75,40 @@ Drei Handgriffe daraus:
   auch die Zusicherung steht, nicht in eine Shell-Zeile mit maskierten
   Sonderzeichen.
 
+**Am 15.12.2026 dieselbe Zitierebene, in der Gegenrichtung.** Gemessen werden
+sollte die Laufzeit eines Codex-Laufs; dafür holte eine Schleife den
+Statuskommentar alle zehn Sekunden ab und prüfte ihn auf «completed»:
+
+```bash
+J=$(gh api ".../comments" --jq '.[] | {created_at, updated_at, body}')
+printf '%s' "$J" | grep -o '"status":"[a-z]*"' | head -1
+```
+
+Der Filter trifft nie. `jq` gibt den Kommentar als JSON aus, und darin steht
+der Marker escaped — `\"status\":\"completed\"`. Die Schleife lief ihre
+vollen 24 Durchgänge und meldete «NACH 240 s IMMER NOCH NICHT COMPLETED». Der
+Lauf war nach **28 Sekunden** fertig.
+
+Gefährlich ist daran nicht der Fehlschlag, sondern dass er wie eine Messung
+aussah: 240 Sekunden hätten den längsten Lauf der Reihe um fast eine Minute
+überboten und damit genau die Abweichung belegt, nach der die Reihe sucht. Am
+22.11. bestätigte die blinde Probe fälschlich, hier hätte sie fälschlich
+widerlegt — dieselbe Ursache, entgegengesetzter Schaden. Die Richtung taugt
+also nicht als Erkennungsmerkmal.
+
+Zwei Handgriffe daraus:
+
+- **Den Extraktor positiv kontrollieren, bevor sein Schweigen gelesen wird.**
+  Ein Muster, das *nichts* trifft, und eines, das «noch nicht fertig» trifft,
+  sehen in der Ausgabe gleich aus. Ein Treffer auf irgendeinen Zustand —
+  «running» genügt — trennt die beiden, und er kostet eine Zeile.
+- **Nicht durch `jq` hindurch nach Zeichenketten greifen.** Dessen Ausgabe ist
+  JSON; wer darin mit `grep` nach einem Feld sucht, sucht in einer Kodierung
+  und nicht im Inhalt. Entweder `jq` das Feld selbst ziehen lassen oder den
+  Körper in Python parsen — wieder eine Zitierebene weniger.
+
+Der Escape-Befund ist gemessen und hängt an `tests/test_jq_filter_doku.py`.
+
 Die Nebenwirkung von `git push origin --delete` ist gemessen und hängt an
 `tests/test_prune_doku.py`; der Absatz zum Prune-Fund weiter unten nennt
 denselben Fall von seiner Seite aus.
@@ -689,11 +723,12 @@ auf, ist das kein Widerspruch, sondern das Ende der Spanne.
 | #110 | 14.12.2026 | 10:59:39 | 11:00:15 | 36 s |
 | #112 | 14.12.2026 | 14:19:33 | 14:20:18 | 45 s |
 | #113 | 14.12.2026 | 19:12:21 | 19:13:11 | 50 s |
+| #114 | 15.12.2026 | 05:26:02 | 05:26:30 | 28 s |
 
-Faktor fünf zwischen dem längsten und dem kürzesten, ohne dass sich am Repo
-etwas geändert hätte. Zehn der vierzehn Läufe liegen dabei zwischen 47 s und
+Faktor sechs zwischen dem längsten und dem kürzesten, ohne dass sich am Repo
+etwas geändert hätte. Zehn der fünfzehn Läufe liegen dabei zwischen 47 s und
 1 min 01 s; darüber liegen nur #101 mit 1 min 20 s und #73 mit 3 min 11 s,
-darunter #110 mit 36 s und #112 mit 45 s. Die untere Kante des Bandes war
+darunter #114 mit 28 s, #110 mit 36 s und #112 mit 45 s. Die untere Kante des Bandes war
 zweimal getroffen — #75 und #102 liegen beide bei 47 s —, und gerade das
 machte sie nicht zum Boden: #110 unterbot sie um elf Sekunden.
 Diese Häufung ist keine Zusage, sondern die Versuchung: Gerade weil so viele
@@ -896,9 +931,9 @@ Verschiebung, sondern Streuung. Die Zeile steht oben in der Tabelle; mit ihr
 ist der Satz darüber neu gerechnet, zehn von vierzehn Läufen im Band statt
 neun von dreizehn.
 
-**Damit ist die Laufzeit als Grösse erschöpft.** Vierzehn Zeilen liegen jetzt
-zwischen 36 s und 3 min 11 s, und mit dem nicht eingetragenen #111 reicht das
-Gemessene bis 33 s hinunter. Keine Lesart dieser Spanne hat zwei Tage
+**Damit ist die Laufzeit als Grösse erschöpft.** Vierzehn Zeilen lagen am
+14.12.2026 zwischen 36 s und 3 min 11 s, und mit dem nicht eingetragenen #111
+reichte das Gemessene bis 33 s hinunter. Keine Lesart dieser Spanne hat zwei Tage
 gehalten: nicht das enge Band, nicht die zweimal getroffene Kante, nicht die
 Verschiebung. Eine fünfzehnte Zahl innerhalb der Spanne sagt nichts, das nicht
 schon dastünde. Eingetragen wird ab hier deshalb nur noch ein Lauf **unter
@@ -923,6 +958,55 @@ haben. Dass sie auf einen Tag fallen, macht sie nicht zur Gruppe — die Reihe
 hat zu diesem Tag nichts, womit sie ihn vergleichen könnte, und drei Läufe
 unter dem Band und einer darin sind ebenso gut vier Ziehungen aus derselben
 breiten Streuung.
+
+**Und die neue Untergrenze ist sofort gefallen: #114.** Am 15.12.2026 lief
+Codex in 28 Sekunden durch — Kommentar 05:26:02, Urteil 05:26:30, befundlos.
+Das sind fünf Sekunden unter der Grenze, die der Absatz darüber gezogen hat,
+und die kürzeste Laufzeit der Reihe. Die Merge-Seite ist unauffällig: zehn
+Sekunden zwischen Merge (05:25:52) und Kommentar, in der Spanne der
+Merge-Tabelle.
+
+**Damit ist es dreimal in Folge dasselbe.** #112 fiel unter seine eigene
+Schwelle, #113 erfüllte seine eigene Band-Bedingung, #114 unterbietet seine
+eigene Untergrenze. «Zwei Instanzen sind kein Gesetz» steht im Absatz darüber;
+drei sind es auch nicht, aber sie genügen, um die Regel nicht mehr als eine zu
+lesen, die irgendwann auf die Probe kommt. Sie kommt beim nächsten Lauf
+darauf, und der nächste Lauf ist der des eigenen PR.
+
+**Die Laufzeit bekommt deshalb keine Grenze mehr.** Viermal ist hier eine am
+gemessenen Rand gezogen worden — die Kante bei 47 s, die Schwelle bei 33 s,
+die Band-Bedingung, die Untergrenze bei 33 s —, und jedes Mal hat sie der
+nächste Lauf überschritten. Eine fünfte bei 28 s wäre dieselbe Figur zum
+fünften Mal. Die Tabelle hat ihren Zweck erfüllt: fünfzehn Läufe, Faktor
+sechs, keine Regel. Für die Laufzeit wird ab hier **gar nichts** mehr
+nachgetragen; es bleibt bei den drei anderen Fällen — ein Befund, eine Spanne
+über dreizehn Sekunden, eine Form, die hier nicht steht.
+
+Was dagegenspricht: Ein Lauf von einer Stunde fiele so nicht mehr auf, und er
+wäre interessant. Dem steht entgegen, dass «interessant» genau das Urteil ist,
+das die vier gefallenen Grenzen jedes Mal vorweggenommen haben. Wer so einen
+Lauf sieht, trägt ihn ein, weil er etwas Neues zeigt, und nicht, weil eine Zahl
+es vorher erlaubt hat.
+
+**Eine Unterscheidung von gestern ist dabei verfallen.** Der Absatz zu #113
+hält die Grenze des Gemessenen gegen die der Tabelle und nennt 36 s als
+letztere; seit #114 fallen beide auf 28 s zusammen, weil die neue Zeile selbst
+die kürzeste ist. #111 bleibt nicht eingetragen — es ist nur nicht mehr der
+tiefste Punkt.
+
+**Und daraus die Lehre für diese Datei selbst: Hier stehen zwei Arten von Zahl
+nebeneinander.** Lebende Zahlen rechnen den gegenwärtigen Stand der Tabelle
+nach — der Häufungssatz, eine geltende Grenze. Zitate halten den Stand eines
+Tages fest: «Faktor fünf statt vier» im Absatz zu #110, «zehn von vierzehn
+statt neun von dreizehn» im Absatz zu #113. Beide sahen bisher gleich aus, und
+das Gate hat sie gleich behandelt: Es rechnete den Faktor gegen die Tabelle
+und verlangte ihn in *beiden* Sätzen. Mit der fünfzehnten Zeile wäre daraus
+die Aufforderung geworden, «Faktor sechs statt vier» zu schreiben — eine
+Behauptung über den 14.12., die nie zutraf. Dieselbe Falle wie die `0.16.1` in
+Teil 2, nur eine Ebene höher: Ein Suchen-und-Ersetzen trifft zwei Arten von
+Zahl, und ein Gate, das gegen die Gegenwart rechnet, kann dasselbe tun.
+Gehalten wird ab jetzt die lebende Hälfte; die Zitate bleiben stehen, wo sie
+stehen.
 
 ### Wenn zwei Agenten dasselbe tun
 

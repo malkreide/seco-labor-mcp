@@ -59,6 +59,8 @@ _ZAHLWORT = {
     12: "zwölf",
     13: "dreizehn",
     14: "vierzehn",
+    15: "fünfzehn",
+    19: "neunzehn",
 }
 
 
@@ -251,15 +253,19 @@ def test_die_haeufung_und_der_ausreisser_stimmen() -> None:
     # Der Faktor wird gegen das Zahlwort im Text geprueft und nicht gegen eine
     # Konstante hier. Eine Konstante liesse genau den Fall durch, um den es
     # geht: Tabelle gewachsen, Satz darueber stehen geblieben.
+    #
+    # Gerechnet wird NUR der lebende Satz. Die «statt»-Zahlen in den datierten
+    # Absaetzen («Faktor fuenf statt vier» bei #110) sind Zitate des damaligen
+    # Standes; sie hier mitzuverlangen hiesse, bei jeder neuen Zeile eine
+    # Behauptung ueber einen vergangenen Tag umzuschreiben. Am 15.12.2026 war
+    # genau das die Folge: Die fuenfzehnte Zeile haette «Faktor sechs statt
+    # vier» erzwungen, was ueber den 14.12. nie zutraf.
     verhaeltnis = dauern[laengster] / min(dauern.values())
-    for satz in (
-        f"Faktor {_ZAHLWORT[int(verhaeltnis)]} zwischen dem längsten und dem kürzesten",
-        f"Faktor {_ZAHLWORT[int(verhaeltnis)]} statt vier",
-    ):
-        assert satz in text, (
-            f"Verhaeltnis zwischen laengstem und kuerzestem Lauf ist "
-            f"{verhaeltnis:.2f}. In CLAUDE.md nicht gefunden: «{satz}»"
-        )
+    satz = f"Faktor {_ZAHLWORT[int(verhaeltnis)]} zwischen dem längsten und dem kürzesten"
+    assert satz in text, (
+        f"Verhaeltnis zwischen laengstem und kuerzestem Lauf ist "
+        f"{verhaeltnis:.2f}. In CLAUDE.md nicht gefunden: «{satz}»"
+    )
 
     # Die Gruppe wird aus dem Band gerechnet, nicht aus «alle ausser dem
     # Ausreisser»: Seit #101 (1 min 20 s) liegt mehr als ein Lauf darueber, und
@@ -306,15 +312,24 @@ def test_die_haeufung_und_der_ausreisser_stimmen() -> None:
     kante = f"— {auf_kante[0]} und {auf_kante[1]} liegen beide bei {_dauer_text(_ENG_VON)} —"
     assert kante in text, f"In CLAUDE.md nicht gefunden: «{kante}»"
 
-    kleinste = min(dauern.values())
-    assert kleinste < _ENG_VON, (
-        f"Kein Lauf liegt unter der Kante ({_ENG_VON} s) — dann behauptet der "
-        "Absatz eine Unterbietung, die die Tabelle nicht hergibt."
+    # Die Unterbietung wird gegen den NAMENTLICH genannten Lauf gerechnet und
+    # nicht gegen das jeweilige Minimum der Tabelle. Der Satz sagt, wer die
+    # Kante zuerst unterbot; das bleibt wahr, auch wenn spaeter ein kuerzerer
+    # Lauf dazukommt. Gegen das Minimum gerechnet verlangte der Test, einen
+    # wahren Satz umzuschreiben — am 15.12.2026 mit #114 eingetreten.
+    boden = re.search(
+        r"machte sie nicht zum Boden: (?P<pr>#\d+) unterbot sie um (?P<wort>\w+) Sekunden",
+        text,
     )
-    unterboten = f"unterbot sie um {_ZAHLWORT[_ENG_VON - kleinste]} Sekunden"
-    assert unterboten in text, (
-        f"Der kuerzeste Lauf liegt {_ENG_VON - kleinste} s unter der Kante. "
-        f"In CLAUDE.md nicht gefunden: «{unterboten}»"
+    assert boden, "Der Satz zur unterbotenen Kante steht nicht mehr in der gelesenen Form."
+    assert dauern[boden["pr"]] < _ENG_VON, (
+        f"{boden['pr']} liegt mit {dauern[boden['pr']]} s nicht unter der "
+        f"Kante ({_ENG_VON} s) — dann behauptet der Absatz eine Unterbietung, "
+        "die die Tabelle nicht hergibt."
+    )
+    assert _ZAHLWORT[_ENG_VON - dauern[boden["pr"]]] == boden["wort"], (
+        f"{boden['pr']} unterbietet die Kante um "
+        f"{_ENG_VON - dauern[boden['pr']]} s, der Satz sagt «{boden['wort']}»."
     )
 
 
@@ -711,9 +726,12 @@ def test_die_abweichung_verschiebt_wirklich_eine_grenze() -> None:
         f"{fall['pr']} liegt mit {sek} s nicht unter der Kante ({_ENG_VON} s) "
         "— dann verschiebt der Lauf keine Grenze."
     )
-    assert sek == min(dauern.values()), (
-        f"{fall['pr']} ist mit {sek} s nicht der kuerzeste Lauf der Tabelle "
-        f"({min(dauern.values())} s) — dann ist die neue Kante eine andere."
+    # Frueher stand hier, der Lauf sei der kuerzeste der Tabelle. Das war am
+    # 14.12.2026 wahr und ist seit #114 falsch, ohne dass der Absatz unwahr
+    # geworden waere: Er sagt, #110 habe die Kante ZUERST unterboten. Geprueft
+    # wird deshalb die Zeile, nicht der Rang.
+    assert dauern[fall["pr"]] == sek, (
+        f"{fall['pr']}: Der Absatz nennt {sek} s, die Tabelle fuehrt {dauern[fall['pr']]} s."
     )
     assert _ZAHLWORT[_ENG_VON - sek] == fall["unterboten"], (
         f"Unterboten um {_ENG_VON - sek} s, der Satz sagt «{fall['unterboten']}»."
@@ -873,11 +891,14 @@ def test_die_schwelle_nennt_die_zahlen_der_reihe() -> None:
     Die zaehlende Haelfte der Schwelle ist weg, weil sie gefallen ist; was an
     ihre Stelle trat, pruefen die Zusicherungen zur Verschiebung weiter unten.
     """
+    # Verankert an dem Lauf, aus dem die Grenze gewonnen wurde, und nicht am
+    # jeweiligen Minimum: Die Grenze gehoert zum 14.12.2026. Seit #114 liegt
+    # das Minimum darunter — das ist der Grund, warum sie zurueckgezogen wurde,
+    # und kein Fehler in diesem Satz.
     lauf, regel = _schwelle()
-    bekannt = [_dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)] + [int(lauf["sek"])]
-    assert int(regel["grenze"]) == min(bekannt), (
-        f"Die Schwelle nennt {regel['grenze']} s, der kuerzeste bekannte Lauf "
-        f"liegt bei {min(bekannt)} s."
+    assert int(regel["grenze"]) == int(lauf["sek"]), (
+        f"Die Schwelle nennt {regel['grenze']} s, der nicht eingetragene Lauf "
+        f"{lauf['pr']} lief {lauf['sek']} s."
     )
 
 
@@ -984,10 +1005,15 @@ def test_die_verschiebung_zaehlt_die_laeufe_unter_dem_band() -> None:
         [_dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT) if _dauer_sek(z["Dauer"]) < _ENG_VON]
         + [int(nicht_eingetragen["sek"])]
     )
-    assert genannt == bekannt, f"Der Satz nennt {genannt} unter dem Band, gemessen sind {bekannt}."
-    assert _ORDNUNGSZAHL[len(bekannt)] == fund["ordnungszahl"], (
-        f"Unter dem Band liegen {len(bekannt)} Laeufe, das waere der "
-        f"{_ORDNUNGSZAHL[len(bekannt)]}. Der Satz sagt «der {fund['ordnungszahl']}»."
+    # Teilmenge statt Gleichheit: Der Satz zaehlt den Stand vom 14.12.2026.
+    # Jeder genannte Lauf muss ein gemessener unter dem Band sein, und die
+    # Ordnungszahl muss zu ihrer Zahl passen — spaetere Laeufe darunter machen
+    # ihn nicht falsch. Gleichheit verlangte am 15.12. mit #114 genau das.
+    fehlend = [s for s in genannt if s not in bekannt]
+    assert not fehlend, f"Der Satz nennt {fehlend} unter dem Band; gemessen sind dort {bekannt}."
+    assert _ORDNUNGSZAHL[len(genannt)] == fund["ordnungszahl"], (
+        f"Der Satz nennt {len(genannt)} Laeufe unter dem Band, das waere der "
+        f"{_ORDNUNGSZAHL[len(genannt)]}. Er sagt «der {fund['ordnungszahl']}»."
     )
     assert int(fund["sek"]) == max(genannt), (
         "Der Lauf, der die Schwelle ausgeloest hat, ist nicht der oberste der "
@@ -1070,9 +1096,10 @@ _BAND_ZURUECK = re.compile(
 )
 
 _NEUE_GRENZEN = re.compile(
-    r"(?P<zeilen>\w+) Zeilen liegen jetzt zwischen (?P<tab_min>\d+) s und "
-    r"(?P<tab_max>\d+ min \d+ s), und mit dem nicht eingetragenen "
-    r"(?P<nicht>#\d+) reicht das Gemessene bis (?P<mess_min>\d+) s hinunter"
+    r"(?P<zeilen>\w+) Zeilen lagen am (?P<datum>[\d.]+) zwischen "
+    r"(?P<tab_min>\d+) s und (?P<tab_max>\d+ min \d+ s), und mit dem nicht "
+    r"eingetragenen (?P<nicht>#\d+) reichte das Gemessene bis "
+    r"(?P<mess_min>\d+) s hinunter"
 )
 _NEUE_REGEL = re.compile(
     r"nur noch ein Lauf \*\*unter (?P<unten>\d+) s\*\* oder \*\*über "
@@ -1203,15 +1230,9 @@ def test_der_lauf_im_band_beendet_die_verschiebung() -> None:
         f"{fund['pr']}: Die Tabelle fuehrt {zeile[0]['Dauer']}, der Absatz {gerechnet} s."
     )
 
-    eng = [
-        _dauer_sek(z["Dauer"])
-        for z in _tabelle(_LAUFZEIT)
-        if _ENG_VON <= _dauer_sek(z["Dauer"]) <= _ENG_BIS
-    ]
-    satz = f"{_ZAHLWORT[len(eng)]} von {_ZAHLWORT[len(_tabelle(_LAUFZEIT))]} Läufen im Band"
-    assert satz in " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split()), (
-        f"In CLAUDE.md nicht gefunden: «{satz}»"
-    )
+    # Der Recap «zehn von vierzehn statt neun von dreizehn» im selben Absatz
+    # wird hier NICHT nachgerechnet: Er haelt den Stand vom 14.12.2026 fest.
+    # Die lebende Quote prueft `test_die_haeufung_und_der_ausreisser_stimmen`.
 
 
 def test_die_neuen_grenzen_umschliessen_alles_gemessene() -> None:
@@ -1230,12 +1251,9 @@ def test_die_neuen_grenzen_umschliessen_alles_gemessene() -> None:
     tab = [_dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)]
     gemessen = tab + [int(nicht_eingetragen["sek"])]
 
-    assert _ZAHLWORT[len(tab)] == grenzen["zeilen"].lower(), (
-        f"Die Tabelle fuehrt {len(tab)} Zeilen, der Satz sagt «{grenzen['zeilen']}»."
-    )
-    assert int(grenzen["tab_min"]) == min(tab), (
-        f"Kuerzeste Tabellenzeile {min(tab)} s, der Satz sagt {grenzen['tab_min']} s."
-    )
+    # «Vierzehn Zeilen» und die 36 s darin sind der Stand vom 14.12.2026 und
+    # werden nicht gegen die Gegenwart gerechnet; die 36 s haelt statt dessen
+    # der Absatz zu #114 fest, der sie ausdruecklich abloest.
     assert _dauer_sek(grenzen["tab_max"]) == max(tab), (
         f"Laengste Tabellenzeile {max(tab)} s, der Satz sagt {grenzen['tab_max']}."
     )
@@ -1243,18 +1261,167 @@ def test_die_neuen_grenzen_umschliessen_alles_gemessene() -> None:
         f"Der Satz nennt {grenzen['nicht']} als nicht eingetragen, die Schwelle "
         f"handelt von {nicht_eingetragen['pr']}."
     )
-    assert int(grenzen["mess_min"]) == min(gemessen), (
-        f"Kuerzester gemessener Lauf {min(gemessen)} s, der Satz sagt {grenzen['mess_min']} s."
+    assert int(grenzen["mess_min"]) == int(nicht_eingetragen["sek"]), (
+        f"Der Satz nennt {grenzen['mess_min']} s als tiefsten gemessenen Punkt "
+        f"jenes Tages; {nicht_eingetragen['pr']} lief {nicht_eingetragen['sek']} s."
     )
 
-    assert int(regel["unten"]) == min(gemessen), (
-        f"Die Regel nennt {regel['unten']} s als untere Grenze, gemessen sind {min(gemessen)} s."
+    assert int(regel["unten"]) == int(nicht_eingetragen["sek"]), (
+        f"Die Regel nennt {regel['unten']} s als untere Grenze, gewonnen war "
+        f"sie aus {nicht_eingetragen['pr']} mit {nicht_eingetragen['sek']} s."
     )
     assert _dauer_sek(regel["oben"]) == max(gemessen), (
         f"Die Regel nennt {regel['oben']} als obere Grenze, gemessen sind "
         f"{_dauer_text(max(gemessen))}."
     )
-    assert int(regel["unten"]) < min(tab), (
-        "Die untere Grenze ist die der Tabelle — dann traegt der Hinweis "
-        "daneben nichts, und der nicht eingetragene Lauf waere eine Abweichung."
+
+
+# ----------------------------------------------------------------------------
+# Die Funde vom 15.12.2026 (#114)
+#
+# Der Lauf unterbot die Untergrenze, die #113 gezogen hatte — zum dritten Mal
+# in Folge faellt eine Regel am eigenen PR. Daraus zwei pruefbare Dinge: dass
+# die Unterbietung stimmt, und dass dahinter keine neue Grenze mehr steht.
+#
+# Die Unterscheidung «Gemessenes gegen Tabelle» aus dem Absatz zu #113 ist
+# damit verfallen; der Absatz zu #114 nennt beide Zahlen und wird gegen die
+# Tabelle und gegen jenen Absatz gerechnet.
+# ----------------------------------------------------------------------------
+
+_UNTERGRENZE_GEFALLEN = re.compile(
+    r"\*\*Und die neue Untergrenze ist sofort gefallen: (?P<pr>#\d+)\.\*\* Am "
+    r"[\d.]+ lief Codex in (?P<sek>\d+) Sekunden durch — Kommentar "
+    r"(?P<kommentar>\d\d:\d\d:\d\d), Urteil (?P<urteil>\d\d:\d\d:\d\d), "
+    r"befundlos\. Das sind (?P<unter>\w+) Sekunden unter der Grenze"
+)
+
+_MERGE_SEITE = re.compile(
+    r"Die Merge-Seite ist unauffällig: (?P<wort>\w+) Sekunden zwischen Merge "
+    r"\((?P<merge>\d\d:\d\d:\d\d)\) und Kommentar"
+)
+
+_VERFALLEN = re.compile(
+    r"nennt (?P<alt>\d+) s als letztere; seit (?P<pr>#\d+) fallen beide auf "
+    r"(?P<neu>\d+) s zusammen"
+)
+
+_KEINE_GRENZE = re.compile(
+    r"Die Tabelle hat ihren Zweck erfüllt: (?P<zeilen>\w+) Läufe, Faktor "
+    r"(?P<faktor>\w+), keine Regel\."
+)
+
+
+def test_die_untergrenze_ist_wirklich_unterboten() -> None:
+    """Die Unterbietung gegen die Grenze, die galt — und gegen die Tabelle.
+
+    Drei Dinge haengen daran: die Laufzeit aus den beiden Uhrzeiten, der
+    Abstand zur Grenze des Absatzes darueber, und dass die Zeile in der
+    Tabelle dieselbe Zahl fuehrt. Liegt der Lauf nicht unter jener Grenze,
+    haette er nach der damaligen Regel draussen bleiben muessen.
+    """
+    fund = _genau_einer(_UNTERGRENZE_GEFALLEN, "Der Satz zur gefallenen Untergrenze")
+    # Die Grenze, die beim Lauf galt, ist die des #113-Absatzes und nicht die
+    # Schwelle davor: Jene war zu diesem Zeitpunkt schon abgeloest.
+    regel = _genau_einer(_NEUE_REGEL, "Die Eintragungsregel, die beim Lauf galt")
+    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)}
+
+    gerechnet = _sek(fund["urteil"]) - _sek(fund["kommentar"])
+    assert gerechnet == int(fund["sek"]), (
+        f"{fund['pr']}: {fund['kommentar']} bis {fund['urteil']} sind "
+        f"{gerechnet} s, der Satz sagt {fund['sek']} s"
+    )
+    assert gerechnet < int(regel["unten"]), (
+        f"{fund['pr']} liegt mit {gerechnet} s nicht unter der Grenze von "
+        f"{regel['unten']} s — dann ist die Untergrenze nicht gefallen."
+    )
+    assert _ZAHLWORT[int(regel["unten"]) - gerechnet] == fund["unter"], (
+        f"Unterboten um {int(regel['unten']) - gerechnet} s, der Satz sagt «{fund['unter']}»."
+    )
+    assert dauern.get(fund["pr"]) == gerechnet, (
+        f"{fund['pr']}: Die Tabelle fuehrt {dauern.get(fund['pr'])} s, der Absatz {gerechnet} s."
+    )
+    assert gerechnet == min(dauern.values()), (
+        f"{fund['pr']} ist mit {gerechnet} s nicht die kuerzeste Zeile der "
+        "Tabelle — dann ist «die kuerzeste Laufzeit der Reihe» falsch."
+    )
+
+
+def test_die_merge_seite_von_114_bleibt_in_der_spanne() -> None:
+    """Die Begruendung dafuer, die Merge-Seite nicht nachzutragen.
+
+    Geprueft wird beides: dass das Zahlwort die Differenz der Uhrzeiten ist,
+    und dass sie in der Spanne der Merge-Tabelle liegt. Laege sie darueber,
+    waere der Lauf dort sehr wohl eine Abweichung.
+    """
+    fund = _genau_einer(_UNTERGRENZE_GEFALLEN, "Der Satz zur gefallenen Untergrenze")
+    seite = _genau_einer(_MERGE_SEITE, "Der Satz zur Merge-Seite von #114")
+
+    abstand = _sek(fund["kommentar"]) - _sek(seite["merge"])
+    assert _ZAHLWORT[abstand] == seite["wort"], (
+        f"Zwischen Merge ({seite['merge']}) und Kommentar ({fund['kommentar']}) "
+        f"liegen {abstand} s, der Satz sagt «{seite['wort']}»."
+    )
+    von, bis = _spanne_merge_bis_kommentar()
+    assert von <= abstand <= bis, (
+        f"Der Abstand ({abstand} s) liegt ausserhalb der Spanne der "
+        f"Merge-Tabelle ({von}–{bis} s) — dann ist er nachzutragen."
+    )
+    assert fund["pr"] not in {z["PR"] for z in _tabelle(_MERGE)}, (
+        f"{fund['pr']} steht in der Merge-Tabelle, obwohl der Absatz sie unauffaellig nennt."
+    )
+
+
+def test_die_verfallene_unterscheidung_nennt_beide_zahlen() -> None:
+    """Der Absatz, der die datierte 36 s des #113-Absatzes abloest.
+
+    Er ist die Stelle, an der jene Zahl noch gehalten wird: Sie muss die des
+    anderen Absatzes sein, die neue muss das Minimum der Tabelle sein, und die
+    neue muss unter der alten liegen. Ohne das Letzte ist nichts verfallen.
+    """
+    verfallen = _genau_einer(_VERFALLEN, "Der Satz zur verfallenen Unterscheidung")
+    grenzen = _genau_einer(_NEUE_GRENZEN, "Der Satz zu Tabelle und Gemessenem")
+    fund = _genau_einer(_UNTERGRENZE_GEFALLEN, "Der Satz zur gefallenen Untergrenze")
+    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)}
+
+    assert verfallen["pr"] == fund["pr"], (
+        f"Verfallen ist die Unterscheidung laut Satz seit {verfallen['pr']}, "
+        f"der Lauf dazu ist {fund['pr']}."
+    )
+    assert int(verfallen["alt"]) == int(grenzen["tab_min"]), (
+        f"Der Satz nennt {verfallen['alt']} s als alte Tabellengrenze, der "
+        f"Absatz zu #113 nennt {grenzen['tab_min']} s."
+    )
+    assert int(verfallen["neu"]) == min(dauern.values()), (
+        f"Der Satz nennt {verfallen['neu']} s, das Minimum der Tabelle liegt "
+        f"bei {min(dauern.values())} s."
+    )
+    assert int(verfallen["neu"]) < int(verfallen["alt"]), (
+        "Die neue Zahl liegt nicht unter der alten — dann sind die beiden "
+        "Grenzen nicht zusammengefallen."
+    )
+
+
+def test_die_laufzeit_bekommt_keine_grenze_mehr() -> None:
+    """Der Rueckzug der Regel, gegen die Tabelle und gegen den Text dahinter.
+
+    Zwei Zahlen im Satz sind lebend und werden gerechnet. Und hinter ihm darf
+    keine neue Eintragungsregel fuer die Laufzeit mehr stehen — sonst ist der
+    Rueckzug bloss behauptet.
+    """
+    fund = _genau_einer(_KEINE_GRENZE, "Der Satz zum Rueckzug der Grenze")
+    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)}
+
+    assert _ZAHLWORT[len(dauern)] == fund["zeilen"].lower(), (
+        f"Die Tabelle fuehrt {len(dauern)} Zeilen, der Satz sagt «{fund['zeilen']}»."
+    )
+    verhaeltnis = max(dauern.values()) / min(dauern.values())
+    assert _ZAHLWORT[int(verhaeltnis)] == fund["faktor"], (
+        f"Das Verhaeltnis ist {verhaeltnis:.2f}, der Satz sagt «{fund['faktor']}»."
+    )
+
+    text = " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split())
+    _, dahinter = text.split("keine Regel.", 1)
+    assert "Eingetragen wird" not in dahinter, (
+        "Hinter dem Rueckzug steht wieder eine Eintragungsregel — dann ist die "
+        "Figur, vor der der Absatz warnt, zum fuenften Mal gebaut."
     )
