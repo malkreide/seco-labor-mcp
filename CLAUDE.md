@@ -1097,3 +1097,60 @@ einen eigenen geplanten Lauf.
 ```
 PYTHONPATH=src pytest tests/ -m live --run-live -v
 ```
+
+### pypdf — der Major 7 ist geprobt und trägt nicht
+
+Am 15.12.2026 wollte Dependabot in PR #107 die Obergrenze von `<6.22` auf
+`<7.3` weiten. `tests/test_pypdf_spanne.py` hielt den PR auf, wie vorgesehen;
+der PR ist geschlossen. Geprobt wurde danach, ob der Major überhaupt trüge —
+gegen das aufgezeichnete `Ts26.pdf`, je Version die ganze Offline-Suite:
+
+| pypdf | Rolle | Ergebnis |
+|---|---|---|
+| 6.21.4 | höchstes im geltenden Pin | 406 bestanden |
+| 6.19.0 | laut Pin kaputt, Positivkontrolle | **5 gefallen** |
+| 7.4.0 | der Vorschlag | **1 gefallen** |
+
+Gefallen ist unter 7.4.0 `test_die_jahrestabellen_kommen_vollstaendig_an[1.2-0]`.
+Aus Tabelle 1.2 fehlen die vier Gruppen «36 – 39», «73 – 75», «77, 79 – 82» und
+«97 – 98» — 49 Codes statt 53, nichts Fremdes dazu, und die Summenprobe geht auf
+allen drei Tabellen auf. Das ist Zeichen für Zeichen die Signatur von 6.20.0,
+nur ein Major weiter.
+
+**Die Reparatur, die naheliegt, ist von der eigenen Probe gefallen.** Der
+Verdacht lag auf der gemessenen Spaltengrenze, also auf dem Oktober-Fix selbst:
+Sie wählt auf Seite 0 unter 7.4.0 die Länge 29 statt 31. Das Erzwingen des
+alten Werts macht es schlimmer, nicht besser:
+
+| Grenze auf Seite 0 | Codes | zusätzlich fehlend |
+|---|---|---|
+| 29 gemessen | 49 | — |
+| 30 erzwungen | 48 | «26» |
+| 31 erzwungen | 47 | «26», «58 – 60» |
+
+Die Heuristik wählt also bereits den besten verfügbaren Wert. Die Ursache liegt
+im Layout-Modus selbst: 68 der 84 Zeilen der Seite sehen anders aus,
+Beschriftung und Werte landen neu auf derselben Zeile, und Zahlen tragen
+Tausendertrenner («4 384» statt «4384»).
+
+Drei Handgriffe daraus:
+
+- **Eine Heuristik gegen Versionsdrift ist nur in ihrem Major geprüft.** Die je
+  Seite gemessene Spaltengrenze kam im Oktober genau dafür, dass ein
+  Versionswechsel die Spaltentrennung nicht mehr still bricht. Innerhalb von
+  6.x hält sie, über den Major trägt sie nicht — und sie meldet das nicht,
+  weil sie weiter eine Grenze findet, nur die falsche.
+- **Die aufgehende Summenprobe ist zum zweiten Mal das gefährliche Signal.**
+  Sie addiert Sektoren und «Unbekannt» und sieht eine fehlende Branche nicht.
+  Den Verlust zeigt allein die Liste in `TS26_RASTER` — und die gibt es nur,
+  weil derselbe Fall im Oktober vier Tage lang unbemerkt lief.
+- **Eine Versionsprobe braucht eine bekannt kaputte Version im selben Lauf.**
+  Ohne die fünf gefallenen Tests unter 6.19.0 wäre der eine unter 7.4.0 nicht
+  einzuordnen gewesen, und ein grünes 7.4.0 hätte gar nichts gesagt. Genau
+  daran fehlte es im Oktober, als die Offline-Suite den Bruch nicht sehen
+  konnte.
+
+Was **nicht** gemessen ist: wie viel Arbeit der Schritt auf 7.x wäre. Dass 68
+Zeilen anders aussehen, sagt nichts darüber, wie viele Stellen in
+`_merge_layout_rows` und in der Zahlenlesung davon betroffen sind. Offen bleibt
+auch 7.0 bis 7.3 — geprobt ist 7.4.0, und der Befund gilt dieser Version.

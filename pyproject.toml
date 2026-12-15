@@ -66,6 +66,20 @@ dependencies = [
     # Jahrestabellen fehlten sechs der 53 Zeilen oder trugen einen
     # abgeschnittenen Code -- bei aufgehender Summenprobe. Verifiziert mit
     # 6.20.0 und 6.20.1 gegen Ts26.pdf.
+    #
+    # Der Major 7 ist geprobt und traegt nicht. Am 2026-12-15 gegen das
+    # aufgezeichnete Ts26.pdf gemessen, je Version die ganze Offline-Suite:
+    # 6.21.4 gruen, 6.19.0 rot mit fuenf Tests (die Positivkontrolle, die den
+    # Lauf ueberhaupt lesbar macht), 7.4.0 rot mit einem -- naemlich
+    # `test_die_jahrestabellen_kommen_vollstaendig_an[1.2-0]`. Aus Tabelle 1.2
+    # fallen die vier Gruppen "36 - 39", "73 - 75", "77, 79 - 82" und
+    # "97 - 98" weg, 49 Codes statt 53, waehrend die Summenprobe auf allen
+    # drei Tabellen aufgeht. Die gemessene Spaltengrenze faengt das nicht auf:
+    # Sie waehlt auf Seite 0 die Laenge 29 statt 31, und das ist der beste
+    # verfuegbare Wert -- 31 erzwungen ergibt 47 Codes, 30 erzwungen 48. Die
+    # Ursache liegt im Layout-Modus selbst, 68 der 84 Zeilen der Seite sehen
+    # anders aus. Der Schritt auf 7.x ist damit Arbeit an
+    # `_merge_layout_rows` und an der Zahlenlesung, keine Anhebung der Grenze.
     "pypdf>=6.20.0,<6.22",
     # openpyxl fuer die BFS-Jahrestabelle. Die Reihe der registrierten
     # Arbeitslosen und Stellensuchenden gibt es nur als XLSX -- weder CSV noch
