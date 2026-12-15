@@ -611,6 +611,39 @@ gestützt, das nichts sagt. Dass siebzehn Minuten später doch ein Lauf kam,
 entlastet nicht — es macht den Fall häufiger, weil die Absage kein Dauerzustand
 ist, sondern ein Fenster, das sich wieder schliesst.
 
+**Die Absage ist wiedergekommen, und diesmal schloss sich das Fenster nach 75
+Sekunden.** Am 14.12.2026 stand auf #113 wortgleich dieselbe Meldung: Entwurf
+eröffnet 19:10:57, Absage 19:11:06, «ready» 19:12:10, Statuskommentar 19:12:21,
+Urteil 19:13:11 — befundlos, auf demselben Head. Zwischen Absage und
+Statuskommentar liegen damit **75 Sekunden**; auf #100 waren es 17 min 08 s.
+Die Absage sah aus wie dort: kein `codex-pull-request-review-summary`, kein
+`codex-review-state:v1`, keine Statustabelle, `get_reviews` leer.
+
+**Das verschiebt die drei Lesarten, ohne eine davon zu erledigen.** Für «in der
+Zwischenzeit hat sich an den Einstellungen etwas geändert» waren siebzehn
+Minuten viel Raum; 75 Sekunden sind wenig. Widerlegt ist die Lesart damit
+nicht — die Einstellungen liegen ausserhalb des Repos und lassen sich auch in
+einer Minute ändern, und genau dieser Einwand hat den Satz zu #100 einmal
+überdehnt erscheinen lassen. Gewonnen ist die zweite Instanz derselben
+Paarung: Beide Male sass die Absage auf dem Eröffnen des Entwurfs und der
+gelungene Lauf auf «ready». Auf #113 nennt die Statustabelle den Auslöser
+sogar wörtlich — «Draft marked ready». Das stützt die Auslöser-Lesart und
+bleibt ein Indiz: Gemessen ist, womit die Absage zusammenfällt, nicht, was sie
+auslöst.
+
+**Teurer geworden ist dabei das Fenster, nicht die Lesart.** Gemergt wurde
+19:12:15 — fünf Sekunden nach «ready» und sechs Sekunden, bevor der
+Statuskommentar überhaupt existierte. In diesem Moment war das einzige
+Codex-Zeichen am PR die Absage, und die stand seit über einer Minute da. Wer
+sie für die Auskunft «hier läuft kein Review» nimmt, mergt genau dann, wenn
+der Lauf gleich beginnt. Auf #100 blieb dafür eine Viertelstunde; hier eine
+Minute.
+
+Nicht nachgetragen ist die Merge-Seite dieses Laufs: Die sechs Sekunden
+zwischen Merge und Kommentar liegen in der Spanne, die die Merge-Tabelle
+aufspannt, und der Ablauf «ready, gleich gemergt» steht dort schon mehrfach.
+Keine neue Form.
+
 **Seit dem 13.11.2026 sagt es ein Marker direkt.** Der Statuskommentar auf
 #91 trägt neben dem bekannten `codex-pull-request-review-summary` einen
 zweiten, maschinenlesbaren:
@@ -655,13 +688,14 @@ auf, ist das kein Widerspruch, sondern das Ende der Spanne.
 | #102 | 24.11.2026 | 04:15:11 | 04:15:58 | 47 s |
 | #110 | 14.12.2026 | 10:59:39 | 11:00:15 | 36 s |
 | #112 | 14.12.2026 | 14:19:33 | 14:20:18 | 45 s |
+| #113 | 14.12.2026 | 19:12:21 | 19:13:11 | 50 s |
 
 Faktor fünf zwischen dem längsten und dem kürzesten, ohne dass sich am Repo
-etwas geändert hätte. Neun der dreizehn Läufe liegen dabei zwischen 47 s und
+etwas geändert hätte. Zehn der vierzehn Läufe liegen dabei zwischen 47 s und
 1 min 01 s; darüber liegen nur #101 mit 1 min 20 s und #73 mit 3 min 11 s,
-darunter #110 mit 36 s und #112 mit 45 s. Die untere Kante des Bandes war zweimal getroffen
-— #75 und #102 liegen beide bei 47 s —, und gerade das machte sie nicht zum
-Boden: #110 unterbot sie um elf Sekunden.
+darunter #110 mit 36 s und #112 mit 45 s. Die untere Kante des Bandes war
+zweimal getroffen — #75 und #102 liegen beide bei 47 s —, und gerade das
+machte sie nicht zum Boden: #110 unterbot sie um elf Sekunden.
 Diese Häufung ist keine Zusage, sondern die Versuchung: Gerade weil so viele
 Messungen so eng beieinanderliegen, liest sich die nächste wie eine Regel —
 und #73 zeigt, dass es keine ist. Eine Regel wie «vier Minuten warten, dann
@@ -852,6 +886,43 @@ nötig — nach **dreizehn Sekunden** stand der Kommentar da. Der andere Weg,
 zwischen dem Lauf und dem Schreiben des Kommentars. Die Tabelle oben misst
 durchgehend `created_at` bis `updated_at`; wer die Zahl aus der Statustabelle
 nimmt, mischt zwei Massstäbe und verschiebt jede Spanne um ein paar Sekunden.
+
+**Und das Band war am selben Tag wieder da: #113.** Am 14.12.2026 lief Codex in
+50 Sekunden durch — Kommentar 19:12:21, Urteil 19:13:11, befundlos. Das liegt
+im Band von 47 s bis 1 min 01 s, und damit ist eingetreten, was der Absatz
+darüber als Eintragungsgrund nennt: ein Lauf, der die Verschiebung beendet.
+Drei Läufe unter dem Band und einer darin, alle an einem Tag — das war keine
+Verschiebung, sondern Streuung. Die Zeile steht oben in der Tabelle; mit ihr
+ist der Satz darüber neu gerechnet, zehn von vierzehn Läufen im Band statt
+neun von dreizehn.
+
+**Damit ist die Laufzeit als Grösse erschöpft.** Vierzehn Zeilen liegen jetzt
+zwischen 36 s und 3 min 11 s, und mit dem nicht eingetragenen #111 reicht das
+Gemessene bis 33 s hinunter. Keine Lesart dieser Spanne hat zwei Tage
+gehalten: nicht das enge Band, nicht die zweimal getroffene Kante, nicht die
+Verschiebung. Eine fünfzehnte Zahl innerhalb der Spanne sagt nichts, das nicht
+schon dastünde. Eingetragen wird ab hier deshalb nur noch ein Lauf **unter
+33 s** oder **über 3 min 11 s** — einer also, der ausserhalb von allem liegt,
+was gemessen ist. Die untere Grenze ist die des *Gemessenen* und nicht die der
+Tabelle: Wer sie bei 36 s ansetzte, trüge #111 ein zweites Mal nach. Die drei
+anderen Fälle der Regel bleiben unberührt — ein Befund, eine Spanne über
+dreizehn Sekunden, eine Form, die hier nicht steht.
+
+**Zum zweiten Mal hat ein PR die eigene frische Regel gebrochen.** #112 trug
+die Schwelle nach `main` und fiel mit seinem eigenen Lauf unter sie; #113 trug
+die Band-Bedingung nach `main` und erfüllte sie mit seinem eigenen Lauf. Über
+Codex sagt das nichts. Über die Reihe schon: Eine Regel, die den nächsten Lauf
+vorwegnimmt, wird zuerst an dem Lauf gemessen, den ihr eigener PR erzeugt —
+und der ist nicht zufällig gezogen, sondern fällt in dieselbe Stunde wie die
+Messung, aus der die Regel stammt. Zwei Instanzen sind kein Gesetz. Sie
+genügen, um beim Schreiben einer solchen Regel nicht damit zu rechnen, dass
+sie erst in Wochen auf die Probe kommt.
+
+Was **nicht** gemessen ist: ob die vier Läufe vom 14.12. etwas gemeinsam
+haben. Dass sie auf einen Tag fallen, macht sie nicht zur Gruppe — die Reihe
+hat zu diesem Tag nichts, womit sie ihn vergleichen könnte, und drei Läufe
+unter dem Band und einer darin sind ebenso gut vier Ziehungen aus derselben
+breiten Streuung.
 
 ### Wenn zwei Agenten dasselbe tun
 
