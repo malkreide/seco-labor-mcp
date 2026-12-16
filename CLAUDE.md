@@ -109,6 +109,33 @@ Zwei Handgriffe daraus:
 
 Der Escape-Befund ist gemessen und hängt an `tests/test_jq_filter_doku.py`.
 
+**Am 16.12.2026 dasselbe zum dritten Mal, und diesmal hat ein Zufall
+gerettet.** Verglichen werden sollten acht Läufe der Live-Suite; der Extraktor
+las deren pytest-Ergebniszeile mit
+
+```
+=+ (?:(\d+) failed, )?(\d+) passed, (\d+) skipped, (\d+) deselected
+```
+
+und meldete für sieben der acht «keine Ergebniszeile». Der Grund ist das
+fehlende `?` am dritten Teil: Nur ein Lauf hatte überhaupt übersprungene
+Tests, und `pytest` lässt die Gruppe sonst weg. Beinahe wäre dieses Schweigen
+als «keine Übersprungenen» in eine Tabelle gewandert, also als Messung.
+
+Gerettet hat der Zufall, dass ausgerechnet der eine Lauf mit Skips in der Liste
+stand und traf. Ohne ihn hätte der Extraktor gar nichts gefunden, und das hätte
+wie ein Zugriffsfehler ausgesehen statt wie ein falsches Muster.
+
+Zwei Handgriffe daraus:
+
+- **Die Positivkontrolle gehört ausgegeben, nicht vorausgesetzt.** «8 von 8
+  Läufen ergaben eine Ergebniszeile» ist eine Zeile Code, und sie hätte den
+  Fehler beim ersten Lauf gezeigt, statt ihn von der Zusammensetzung der
+  Stichprobe abhängen zu lassen.
+- **Optionale Teile einer fremden Ausgabe sind der Normalfall.** `pytest`
+  schreibt nur, was es zu schreiben gibt. Ein Muster, das jeden Teil verlangt,
+  misst nicht die Ausgabe, sondern den einen Lauf, an dem es geschrieben wurde.
+
 Die Nebenwirkung von `git push origin --delete` ist gemessen und hängt an
 `tests/test_prune_doku.py`; der Absatz zum Prune-Fund weiter unten nennt
 denselben Fall von seiner Seite aus.
@@ -265,6 +292,45 @@ Drei Handgriffe daraus:
   weil die Schleife alphabetisch dort beginnt — sie bricht aber beim ersten
   Kanton ab, der fällt, und das war Zürich, der letzte. Die Ableitung war nicht
   bloss unbelegt, sie war verkehrt.
+
+**Sechs Tage später ist der Befund isoliert, und zwei Nächte dazwischen haben
+weniger gemessen statt mehr.** Die geplante Suite blieb rot; am 16.12.2026 hat
+ein von Hand angestossener Lauf die Lage geklärt:
+
+| Lauf | gefallen | bestanden | übersprungen | was dazwischenkam |
+|---|---|---|---|---|
+| 11.12 | 2 | 19 | 0 | — |
+| 12.12 | 2 | 19 | 0 | — |
+| 13.12 | 2 | 25 | 0 | — |
+| 14.12 | 3 | 14 | 11 | unfallstatistik.ch vom Runner aus tot |
+| 15.12 | 3 | 11 | 14 | dazu Timeouts gegen opendata.swiss und BFS |
+| 16.12 | 3 | 25 | 0 | nichts |
+
+Am 16.12. war jede Quelle erreichbar, nichts lief in einen Timeout, und
+`TestLiveUvg` stand 11 von 11 grün. Gefallen sind genau die drei Zürcher
+Tests — `test_die_gepinnten_kantone_existieren_noch`,
+`test_der_slug_ist_fuer_zh_ein_weg_zurueck` und
+`test_jeder_kantonsadapter_liest_die_echte_antwort` —, mit denselben Längen wie
+am 13.12.: 10'830 Byte für die gepinnte Kennung, 10'579 für den Slug. Die
+offene Frage von oben, ob eine Wiederholung hülfe, ist für diesen Pfad damit
+beantwortet: sechs Läufe über sechs Tage, einer davon ohne jede andere Störung,
+und immer dieselbe Seite.
+
+**Dass die Fehlschläge von zwei auf drei stiegen, ist unsere Seite.** Der
+Slug-Test kam erst am 14.12. dazu; die Quelle war vorher gleich kaputt, die
+Suite misst nur mehr davon. Wer die Zahl als Verschlechterung liest, liest das
+Wachstum der eigenen Suite.
+
+**Und die beiden Nächte dazwischen sahen gleich rot aus und sagten weniger.**
+Am 14.12. übersprang die Suite elf Tests, am 15.12. vierzehn — beide Male mit
+dem Marker `QUELLE-AUS`, also planmässig und nicht als Fehlschlag. Am 15.12.
+traf es auch drei Tests, die am 14.12. noch bestanden hatten:
+`test_ckan_search_live`, `test_die_gepinnte_kennung_existiert_noch` und
+`test_die_jahresreihe_stimmt_noch_mit_der_quelle_ueberein`, alle drei mit
+`TimeoutError: keine Antwort innert 10 s`. Derselbe Host lieferte in demselben
+Lauf also beides: Timeouts auf den einen Pfaden und prompte HTML-Seiten auf den
+Zürcher. Die Meldung `state=finding` und die Zahl der Fehlschläge waren an
+beiden Tagen dieselben wie am 16.; was fehlte, stand nur in der Spalte daneben.
 
 **Dieselbe Falle bei einer Konfigurationsoption: die Vorgabe lesen, bevor man
 einen Schlüssel für wirkungslos hält.** Am 29.8.2026 fielen die
@@ -1097,6 +1163,15 @@ einen eigenen geplanten Lauf.
 ```
 PYTHONPATH=src pytest tests/ -m live --run-live -v
 ```
+
+**Der cron ist eine Absichtserklärung und kein Zeitpunkt.** Gemessen am
+16.12.2026 über die letzten zwanzig geplanten Läufe: Sie starteten zwischen
+1,2 und 23,2 Stunden nach `17 3 * * *`, die meisten neun bis sechzehn Stunden
+danach, mit klarem Anstieg vom 7. zum 11.12.2026 (10,4 → 16,4 h). Am 2.12.
+fiel ein Lauf ganz aus. «Nightly» heisst hier faktisch «irgendwann am
+Folgetag»; wer am Morgen das Ergebnis der Nacht sucht, liest meistens das vom
+Vortag. Wer einen aktuellen Stand braucht, stösst den Lauf per
+`workflow_dispatch` an, statt auf den Plan zu warten.
 
 ### pypdf — der Major 7 ist geprobt und trägt nicht
 
