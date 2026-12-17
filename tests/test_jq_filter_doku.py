@@ -109,7 +109,8 @@ def test_die_zahlen_des_absatzes_gehen_auf() -> None:
     text = " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split())
 
     fall = re.search(
-        r"Statuskommentar alle (?P<wort>\w+) Sekunden ab und prüfte ihn auf "
+        r"\*\*Am (?P<datum>[\d.]+) dieselbe Zitierebene, in der Gegenrichtung\.\*\*"
+        r".*?Statuskommentar alle (?P<wort>\w+) Sekunden ab und prüfte ihn auf "
         r"«completed».*?vollen (?P<runden>\d+) Durchgänge und meldete «NACH "
         r"(?P<gesamt>\d+) s IMMER NOCH NICHT COMPLETED»\. Der Lauf war nach "
         r"\*\*(?P<echt>\d+) Sekunden\*\* fertig",
@@ -121,22 +122,33 @@ def test_die_zahlen_des_absatzes_gehen_auf() -> None:
         fall["gesamt"]
     ), f"{fall['runden']} Durchgänge à {fall['wort']} Sekunden ergeben nicht {fall['gesamt']} s."
 
+    # Gerechnet wird gegen die Tabelle am Tag des Absatzes. Vorher stand hier
+    # die ganze Tabelle, und der Lauf vom 17.12.2026 (4 min 43 s) machte den
+    # datierten Satz rot, obwohl er stimmt — der vierte Fall dieser Bauart.
+    grenze = _datum(fall["datum"])
     dauern = [
         _dauer_sek(zelle)
-        for zelle in re.findall(
-            r"\| #\d+ \| \d+\.\d+\.\d+ \| [\d:]+ \| [\d:]+ \| ([^|]+?) \|", text
+        for tag, zelle in re.findall(
+            r"\| #\d+ \| (\d+\.\d+\.\d+) \| [\d:]+ \| [\d:]+ \| ([^|]+?) \|", text
         )
+        if _datum(tag) <= grenze
     ]
-    assert dauern, "Keine Zeile der Laufzeit-Tabelle gefunden."
+    assert dauern, f"Keine Zeile der Laufzeit-Tabelle vom {fall['datum']} oder davor."
     assert int(fall["echt"]) in dauern, (
         f"Der Absatz nennt {fall['echt']} s als wirkliche Laufzeit; die "
         "Laufzeit-Tabelle führt diesen Wert nicht."
     )
     assert int(fall["gesamt"]) > max(dauern), (
-        f"Die gemeldeten {fall['gesamt']} s liegen nicht über dem bisherigen "
-        f"Höchstwert ({max(dauern)} s) — dann hätte der blinde Filter keine "
-        "Abweichung vorgetäuscht, und der Absatz verliert seinen Grund."
+        f"Die gemeldeten {fall['gesamt']} s liegen nicht über dem Höchstwert "
+        f"vom {fall['datum']} ({max(dauern)} s) — dann hätte der blinde Filter "
+        "keine Abweichung vorgetäuscht, und der Absatz verliert seinen Grund."
     )
+
+
+def _datum(roh: str) -> tuple[int, int, int]:
+    """«15.12.2026» als vergleichbares Tripel."""
+    tag, monat, jahr = (int(x) for x in roh.split("."))
+    return (jahr, monat, tag)
 
 
 def _dauer_sek(zelle: str) -> int:

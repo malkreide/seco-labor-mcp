@@ -29,6 +29,7 @@ die Regel aus dem Abschnitt selbst: Zeiten aus `merged_at`, `created_at` und
 
 from __future__ import annotations
 
+import ast
 import json
 import pathlib
 import re
@@ -42,7 +43,7 @@ _BEFUNDLOS = ("PR", "Datum", "Commit", "`get_reviews`", "Befundlos-Kommentar")
 
 # Der eine Lauf, der die Spanne aufmacht. Steht hier als Wert, weil der Text
 # ihn namentlich nennt; gemessen wird, dass er wirklich der Ausreisser ist.
-_AUSREISSER = "#73"
+_AUSREISSER = "#118"
 _ENG_VON, _ENG_BIS = 47, 61
 
 _ZAHLWORT = {
@@ -60,16 +61,22 @@ _ZAHLWORT = {
     13: "dreizehn",
     14: "vierzehn",
     15: "fünfzehn",
+    16: "sechzehn",
     19: "neunzehn",
 }
 
 
-def _tabelle(kopf: tuple[str, ...]) -> list[dict[str, str]]:
+def _tabelle(kopf: tuple[str, ...], praefix: str = "#") -> list[dict[str, str]]:
     """Die Zeilen der Tabelle mit genau diesem Kopf, als Liste von Abbildungen.
 
     Gesucht wird ueber die Spaltenkoepfe, nicht ueber Zeilennummern: Der
     Abschnitt darf sich verschieben. Mehrdeutigkeit ist ein Fehlschlag mit
     Hinweis, kein stilles Nehmen der ersten Tabelle.
+
+    `praefix` ist das Zeichen, mit dem die erste Spalte jeder Datenzeile
+    beginnt — bei den drei Codex-Tabellen die PR-Raute. Daran endet das
+    Lesen, damit es nicht in die naechste Tabelle laeuft; die Gate-Tabelle
+    vom 17.12.2026 fuehrt dort Testnamen und braucht deshalb den Backtick.
     """
     zeilen = [
         [z.strip() for z in roh.strip().strip("|").split("|")]
@@ -88,11 +95,32 @@ def _tabelle(kopf: tuple[str, ...]) -> list[dict[str, str]]:
             if gelesen:
                 break
             continue
-        if not z[0].startswith("#"):
+        if not z[0].startswith(praefix):
             break
         gelesen.append(dict(zip(kopf, z)))
     assert gelesen, f"Tabelle {kopf} hat keine Datenzeilen."
     return gelesen
+
+
+def _datum(roh: str) -> tuple[int, int, int]:
+    """«15.12.2026» als vergleichbares Tripel."""
+    tag, monat, jahr = (int(x) for x in roh.split("."))
+    return (jahr, monat, tag)
+
+
+def _bis(kopf: tuple[str, ...], tag: str) -> list[dict[str, str]]:
+    """Die Zeilen, die am Stichtag `tag` schon dastanden.
+
+    Ein datierter Satz gehoert gegen die Tabelle seines Tages gerechnet und
+    nicht gegen die heutige. Rechnet ein Gate gegen die Gegenwart, verlangt
+    es beim naechsten Lauf, das Zitat umzuschreiben — genau der Mechanismus,
+    vor dem der Absatz zu den zwei Arten von Zahl warnt. Am 17.12.2026 ist er
+    mit der sechzehnten Zeile dreimal zugleich eingetreten.
+    """
+    grenze = _datum(tag)
+    zeilen = [z for z in _tabelle(kopf) if _datum(z["Datum"]) <= grenze]
+    assert zeilen, f"Keine Zeile vom {tag} oder davor — Stichtag falsch?"
+    return zeilen
 
 
 def _sek(uhrzeit: str) -> int:
@@ -1248,14 +1276,18 @@ def test_die_neuen_grenzen_umschliessen_alles_gemessene() -> None:
     regel = _genau_einer(_NEUE_REGEL, "Die neue Eintragungsregel")
     nicht_eingetragen, _ = _schwelle()
 
-    tab = [_dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)]
+    tab = [_dauer_sek(z["Dauer"]) for z in _bis(_LAUFZEIT, grenzen["datum"])]
     gemessen = tab + [int(nicht_eingetragen["sek"])]
 
-    # «Vierzehn Zeilen» und die 36 s darin sind der Stand vom 14.12.2026 und
-    # werden nicht gegen die Gegenwart gerechnet; die 36 s haelt statt dessen
-    # der Absatz zu #114 fest, der sie ausdruecklich abloest.
+    # Gerechnet wird gegen die Tabelle des Stichtags, den der Satz selbst
+    # nennt. Die 36 s darin sind der tiefste Wert jenes Tages und werden hier
+    # nicht gehalten; das tut der Absatz zu #114, der sie ausdruecklich
+    # abloest.
+    assert _ZAHLWORT[len(tab)] == grenzen["zeilen"].lower(), (
+        f"Am {grenzen['datum']} standen {len(tab)} Zeilen, der Satz sagt «{grenzen['zeilen']}»."
+    )
     assert _dauer_sek(grenzen["tab_max"]) == max(tab), (
-        f"Laengste Tabellenzeile {max(tab)} s, der Satz sagt {grenzen['tab_max']}."
+        f"Laengste Zeile am {grenzen['datum']}: {max(tab)} s, der Satz sagt {grenzen['tab_max']}."
     )
     assert grenzen["nicht"] == nicht_eingetragen["pr"], (
         f"Der Satz nennt {grenzen['nicht']} als nicht eingetragen, die Schwelle "
@@ -1290,7 +1322,7 @@ def test_die_neuen_grenzen_umschliessen_alles_gemessene() -> None:
 
 _UNTERGRENZE_GEFALLEN = re.compile(
     r"\*\*Und die neue Untergrenze ist sofort gefallen: (?P<pr>#\d+)\.\*\* Am "
-    r"[\d.]+ lief Codex in (?P<sek>\d+) Sekunden durch — Kommentar "
+    r"(?P<datum>[\d.]+) lief Codex in (?P<sek>\d+) Sekunden durch — Kommentar "
     r"(?P<kommentar>\d\d:\d\d:\d\d), Urteil (?P<urteil>\d\d:\d\d:\d\d), "
     r"befundlos\. Das sind (?P<unter>\w+) Sekunden unter der Grenze"
 )
@@ -1323,7 +1355,7 @@ def test_die_untergrenze_ist_wirklich_unterboten() -> None:
     # Die Grenze, die beim Lauf galt, ist die des #113-Absatzes und nicht die
     # Schwelle davor: Jene war zu diesem Zeitpunkt schon abgeloest.
     regel = _genau_einer(_NEUE_REGEL, "Die Eintragungsregel, die beim Lauf galt")
-    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)}
+    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _bis(_LAUFZEIT, fund["datum"])}
 
     gerechnet = _sek(fund["urteil"]) - _sek(fund["kommentar"])
     assert gerechnet == int(fund["sek"]), (
@@ -1381,7 +1413,7 @@ def test_die_verfallene_unterscheidung_nennt_beide_zahlen() -> None:
     verfallen = _genau_einer(_VERFALLEN, "Der Satz zur verfallenen Unterscheidung")
     grenzen = _genau_einer(_NEUE_GRENZEN, "Der Satz zu Tabelle und Gemessenem")
     fund = _genau_einer(_UNTERGRENZE_GEFALLEN, "Der Satz zur gefallenen Untergrenze")
-    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)}
+    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _bis(_LAUFZEIT, fund["datum"])}
 
     assert verfallen["pr"] == fund["pr"], (
         f"Verfallen ist die Unterscheidung laut Satz seit {verfallen['pr']}, "
@@ -1404,15 +1436,17 @@ def test_die_verfallene_unterscheidung_nennt_beide_zahlen() -> None:
 def test_die_laufzeit_bekommt_keine_grenze_mehr() -> None:
     """Der Rueckzug der Regel, gegen die Tabelle und gegen den Text dahinter.
 
-    Zwei Zahlen im Satz sind lebend und werden gerechnet. Und hinter ihm darf
-    keine neue Eintragungsregel fuer die Laufzeit mehr stehen — sonst ist der
-    Rueckzug bloss behauptet.
+    Die beiden Zahlen im Satz begruenden den Rueckzug und beschreiben die
+    Tabelle vom Tag des #114-Absatzes; gerechnet wird gegen deren Zeilen.
+    Und hinter ihm darf keine neue Eintragungsregel fuer die Laufzeit mehr
+    stehen — sonst ist der Rueckzug bloss behauptet.
     """
     fund = _genau_einer(_KEINE_GRENZE, "Der Satz zum Rueckzug der Grenze")
-    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)}
+    tag = _genau_einer(_UNTERGRENZE_GEFALLEN, "Der Satz zur gefallenen Untergrenze")
+    dauern = {z["PR"]: _dauer_sek(z["Dauer"]) for z in _bis(_LAUFZEIT, tag["datum"])}
 
     assert _ZAHLWORT[len(dauern)] == fund["zeilen"].lower(), (
-        f"Die Tabelle fuehrt {len(dauern)} Zeilen, der Satz sagt «{fund['zeilen']}»."
+        f"Am {tag['datum']} standen {len(dauern)} Zeilen, der Satz sagt «{fund['zeilen']}»."
     )
     verhaeltnis = max(dauern.values()) / min(dauern.values())
     assert _ZAHLWORT[int(verhaeltnis)] == fund["faktor"], (
@@ -1506,12 +1540,13 @@ def test_die_lange_spanne_ist_wirklich_die_erste() -> None:
     der Absatz gestrichen und nicht die Zusicherung gelockert.
     """
     fall = _genau_einer(_SPANNE_ERSTMALS, "Der Satz zur ersten langen Spanne")
+    zeilen = _tabelle(_MERGE)
+    stelle = [i for i, z in enumerate(zeilen) if z["PR"] == fall["pr"]]
+    assert len(stelle) == 1, f"{fall['pr']} steht {len(stelle)}x in der Merge-Tabelle."
     andere = {
-        z["PR"]: _sek(z["Kommentar erscheint"]) - _sek(z["Merge"])
-        for z in _tabelle(_MERGE)
-        if z["PR"] != fall["pr"]
+        z["PR"]: _sek(z["Kommentar erscheint"]) - _sek(z["Merge"]) for z in zeilen[: stelle[0]]
     }
-    assert andere, "Die Merge-Tabelle fuehrt ausser diesem Lauf keinen weiteren."
+    assert andere, "Vor diesem Lauf fuehrt die Merge-Tabelle keine Zeile."
 
     assert _ZAHL_ZU_WORT[fall["zeilen"]] == len(andere), (
         f"Der Satz spricht von {fall['zeilen']} Zeilen davor, die Tabelle "
@@ -1582,4 +1617,244 @@ def test_die_nicht_gezogene_grenze_zaehlt_die_gefallenen() -> None:
     assert int(grenze["neu"]) == int(fall["spanne"]), (
         f"Die nicht gezogene Grenze laege bei {grenze['neu']} s, die gemessene "
         f"Spanne ist {fall['spanne']} s — zwei verschiedene Zahlen."
+    )
+
+
+# ----------------------------------------------------------------------------
+# Die Falle in den Gates (17.12.2026)
+#
+# Der Absatz zu den zwei Arten von Zahl sagt voraus, ein Gate, das gegen die
+# Gegenwart rechne, koenne ein datiertes Zitat genauso umschreiben wie ein
+# Suchen-und-Ersetzen. Mit der sechzehnten Laufzeit-Zeile ist das eingetreten:
+# drei Gates fielen, keines wegen eines Fehlers im Text.
+#
+# Gehalten wird deshalb beides — dass es die drei genannten Tests gibt, und
+# dass die Zahl der vorsorglich nachgezogenen stimmt. Ein Name, der sich
+# aendert, macht den Absatz sonst still falsch, und ein weiteres Gate mit
+# Stichtag bliebe ungezaehlt.
+# ----------------------------------------------------------------------------
+
+_STICHTAG = ("Test", "rechnete gegen", "wogegen der Satz steht")
+
+_FALLE = re.compile(
+    r"\*\*Und zugeschlagen hat die Falle zum ersten Mal in den Tests\.\*\* "
+    r"Derselbe Absatz[^|]*?ausgelöst: (?P<zahl>\w+) Tests fielen"
+)
+_VORSORGE = re.compile(
+    r"(?P<zahl>\w+) weitere Gates derselben Art in derselben Datei standen noch grün"
+)
+
+
+def _ruft_stichtag_auf() -> set[str]:
+    """Die Tests dieser Datei, die `_bis` wirklich aufrufen.
+
+    Gelesen wird der Syntaxbaum und nicht der Text: Ein Textvergleich hat
+    den zaehlenden Test zweimal mitgezaehlt — erst ueber die Erwaehnung des
+    Helfers in seiner Docstring, dann ueber dessen Nennung in Aufrufform.
+    Beide Male sah das Ergebnis aus wie ein drittes Gate.
+    """
+    baum = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
+    return {
+        knoten.name
+        for knoten in ast.walk(baum)
+        if isinstance(knoten, ast.FunctionDef)
+        and knoten.name.startswith("test_")
+        and any(
+            isinstance(ruf, ast.Call) and isinstance(ruf.func, ast.Name) and ruf.func.id == "_bis"
+            for ruf in ast.walk(knoten)
+        )
+    }
+
+
+def test_die_genannten_gates_gibt_es_wirklich() -> None:
+    """Der Absatz nennt vier Tests namentlich — die muessen existieren.
+
+    Gerechnet wird die Zahl im Satz gegen die Zeilen der Tabelle und jeder
+    Name gegen die Testdateien. Benennt jemand einen Test um, erzaehlt der
+    Absatz sonst weiter von einem Gate, das es nicht mehr gibt.
+    """
+    fund = _genau_einer(_FALLE, "Der Satz zur Falle in den Tests")
+    zeilen = _tabelle(_STICHTAG, praefix="`")
+    assert _ZAHLWORT[len(zeilen)] == fund["zahl"].lower(), (
+        f"Die Tabelle fuehrt {len(zeilen)} Zeilen, der Satz sagt «{fund['zahl']}»."
+    )
+
+    verzeichnis = pathlib.Path(__file__).resolve().parent
+    quelle = "\n".join(d.read_text(encoding="utf-8") for d in sorted(verzeichnis.glob("test_*.py")))
+    for zeile in zeilen:
+        name = zeile["Test"].strip("`")
+        assert quelle.count(f"def {name}(") == 1, (
+            f"«{name}» steht {quelle.count(f'def {name}(')}x in tests/ — umbenannt oder entfernt?"
+        )
+
+
+def test_die_vorsorglichen_gates_sind_gezaehlt() -> None:
+    """Die Zahl der Gates mit Stichtag, die der Absatz nicht namentlich nennt.
+
+    Der Satz behauptet, ausser den drei roten haetten genau zwei weitere
+    denselben Stichtag bekommen. Gezaehlt wird am Syntaxbaum dieser Datei.
+    Kommt ein Gate dazu oder faellt eines weg, ist die Zahl im Text falsch —
+    und das soll auffallen, bevor sie jemand als Messung liest.
+    """
+    vor = _genau_einer(_VORSORGE, "Der Satz zu den vorsorglich nachgezogenen Gates")
+    genannt = {z["Test"].strip("`") for z in _tabelle(_STICHTAG, praefix="`")}
+
+    mit_stichtag = _ruft_stichtag_auf()
+    assert mit_stichtag, "Kein Gate ruft `_bis` auf — dann rechnet keines gegen einen Stichtag."
+
+    weitere = mit_stichtag - genannt
+    assert _ZAHLWORT[len(weitere)] == vor["zahl"].lower(), (
+        f"{len(weitere)} Gates mit Stichtag stehen nicht in der Tabelle "
+        f"({sorted(weitere)}), der Satz sagt «{vor['zahl']}»."
+    )
+
+
+# ----------------------------------------------------------------------------
+# Der Lauf auf #118 (17.12.2026)
+#
+# Drei Dinge daran sind pruefbar, und alle drei haengen an Zahlen, die anderswo
+# in der Datei schon stehen: die beiden zurueckgenommenen Grenzen, die Liste
+# der Laeufe mit Merge vor dem Lauf-Start, und die mitgelesene Abfolge. Die
+# Abfolge ist die einzige Tabelle des Abschnitts, deren Zeilen keine PR
+# nennen — sie wird mit dem Praefix «0» gelesen.
+# ----------------------------------------------------------------------------
+
+_LIVE = ("Zeitpunkt (UTC)", "was")
+
+_ZURUECKGENOMMEN = re.compile(
+    r"\*\*Erlaubt hat die Zeile keine Regel, und das ist der Punkt\.\*\* Die obere "
+    r"Eintragungsgrenze von (?P<oben>\d+ min \d+ s) stammt vom (?P<datum>[\d.]+), "
+    r"und der Absatz vom [\d.]+ hat sie samt der unteren von (?P<unten>\d+) s "
+    r"wieder zurückgenommen.*?auf (?P<dauer>\d+ min \d+ s) zu setzen wäre dieselbe "
+    r"Figur"
+)
+
+_VOR_DEM_START = re.compile(
+    r"Auf (?P<prs>#\d+(?:,? (?:und )?#\d+)*) lag der Merge sogar vor dem \*Start\* "
+    r"des Laufs — (?P<zahlen>[^:]+?) Sekunden:"
+)
+
+_MITGELESEN = re.compile(
+    r"Während des Laufs führt die Statustabelle den Start, hier (?P<start>[\d,]+) "
+    r"Sekunden nach dem Merge — die (?P<te>\w+) Instanz von «der Merge lag vor dem "
+    r"Start des Laufs»\. In der Liste oben steht sie als (?P<wort>\w+) Sekunden"
+)
+
+
+def _live_zeile(zeilen: list[dict[str, str]], anfang: str) -> dict[str, str]:
+    """Die eine Zeile der Abfolge, deren Beschreibung so beginnt.
+
+    Ueber den Anfang und nicht ueber ein Vorkommen: Die letzte Zeile nennt
+    beide Reaktionen, ein Test auf «enthaelt 👀» traefe zwei.
+    """
+    treffer = [z for z in zeilen if z["was"].startswith(anfang)]
+    assert len(treffer) == 1, (
+        f"«{anfang}» beginnt {len(treffer)} Zeilen der Abfolge, erwartet war eine."
+    )
+    return treffer[0]
+
+
+def test_die_zurueckgenommenen_grenzen_sind_die_des_absatzes() -> None:
+    """Die beiden zitierten Grenzen gegen den Absatz, aus dem sie stammen.
+
+    Der Absatz zu #118 nennt sie, um zu sagen, dass keine von beiden mehr
+    gilt. Stimmen sie nicht mit dem #113-Absatz ueberein, behauptet er etwas
+    ueber eine Regel, die so nie dastand — dieselbe Falle wie die gewanderte
+    ruff-Version in Teil 2.
+    """
+    fund = _genau_einer(_ZURUECKGENOMMEN, "Der Satz zu den zurueckgenommenen Grenzen")
+    regel = _genau_einer(_NEUE_REGEL, "Die Eintragungsregel vom 14.12.")
+    grenzen = _genau_einer(_NEUE_GRENZEN, "Der Satz zu Tabelle und Gemessenem")
+    dauern = [_dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)]
+
+    assert fund["oben"] == regel["oben"], (
+        f"Der Absatz nennt {fund['oben']} als obere Grenze, gezogen war {regel['oben']}."
+    )
+    assert int(fund["unten"]) == int(regel["unten"]), (
+        f"Der Absatz nennt {fund['unten']} s als untere Grenze, gezogen waren {regel['unten']} s."
+    )
+    assert grenzen["datum"].startswith(fund["datum"]), (
+        f"Der Absatz datiert die Grenze auf {fund['datum']}, gezogen wurde sie "
+        f"am {grenzen['datum']}."
+    )
+    assert _dauer_sek(fund["dauer"]) == max(dauern), (
+        f"Nachgezogen wuerde laut Absatz auf {fund['dauer']}, der laengste Lauf "
+        f"der Tabelle dauert {_dauer_text(max(dauern))}."
+    )
+
+
+def test_die_liste_vor_dem_lauf_start_zaehlt_durch() -> None:
+    """Jeder genannte Lauf braucht eine Zahl, und jede Zahl einen Lauf.
+
+    Wer eine PR anfuegt und die Sekundenliste stehen laesst, hinterlaesst
+    genau den stillen Fehler, gegen den dieser Modul geschrieben ist. Dass
+    jede genannte PR auch in der Merge-Tabelle steht, haelt die Behauptung an
+    den Zahlen, aus denen sie stammt.
+    """
+    fund = _genau_einer(_VOR_DEM_START, "Der Satz zu den Laeufen vor dem Lauf-Start")
+    prs = re.findall(r"#\d+", fund["prs"])
+    zahlen = [w for w in re.split(r",| und ", fund["zahlen"]) if w.strip()]
+
+    assert len(prs) == len(set(prs)), f"Doppelte PR in der Liste: {prs}"
+    assert len(prs) == len(zahlen), (
+        f"{len(prs)} Laeufe, aber {len(zahlen)} Zahlen: {prs} / {zahlen}"
+    )
+    in_tabelle = {z["PR"] for z in _tabelle(_MERGE)}
+    fehlen = [pr for pr in prs if pr not in in_tabelle]
+    assert not fehlen, (
+        f"{fehlen} stehen nicht in der Merge-Tabelle, obwohl der Satz ihren "
+        "Merge-Zeitpunkt behauptet."
+    )
+
+
+def test_die_mitgelesene_abfolge_haengt_an_den_tabellen() -> None:
+    """Die Abfolge gegen die beiden Tabellen und gegen den Absatz daneben.
+
+    Sie ist von Hand aus vier Quellen zusammengetragen — Statustabelle,
+    Kommentar, Reaktionen, `merged_at`. Drei ihrer acht Zeilen stehen
+    anderswo in der Datei noch einmal, und genau die werden hier gehalten.
+    Dazu die Reihenfolge der beiden Reaktionen: Steht das 👍 vor dem Urteil,
+    ist die halbe Beobachtung hinfaellig.
+    """
+    fund = _genau_einer(_MITGELESEN, "Der Satz zur mitgelesenen Abfolge")
+    vor_start = _genau_einer(_VOR_DEM_START, "Der Satz zu den Laeufen vor dem Start")
+    zeilen = _tabelle(_LIVE, praefix="0")
+    pr = re.findall(r"#\d+", vor_start["prs"])[-1]
+
+    laufzeit = [z for z in _tabelle(_LAUFZEIT) if z["PR"] == pr]
+    merge = [z for z in _tabelle(_MERGE) if z["PR"] == pr]
+    assert laufzeit and merge, f"{pr} fehlt in einer der beiden Tabellen."
+
+    assert _live_zeile(zeilen, "Merge")["Zeitpunkt (UTC)"] == merge[0]["Merge"], (
+        "Der Merge-Zeitpunkt der Abfolge weicht von der Merge-Tabelle ab."
+    )
+    kommentar = _live_zeile(zeilen, "Statuskommentar erscheint")
+    assert kommentar["Zeitpunkt (UTC)"] == laufzeit[0]["Start (UTC)"], (
+        "Das Erscheinen des Kommentars weicht von der Laufzeit-Tabelle ab."
+    )
+    ende = _live_zeile(zeilen, "`updated_at`")
+    assert ende["Zeitpunkt (UTC)"] == laufzeit[0]["Ende (UTC)"], (
+        "Das Ende der Abfolge weicht von der Laufzeit-Tabelle ab."
+    )
+
+    start = _live_zeile(zeilen, "Lauf-Start")
+    abstand = _sek_genau(start["Zeitpunkt (UTC)"]) - _sek_genau(merge[0]["Merge"])
+    assert f"{abstand:.1f}".replace(".", ",") == fund["start"], (
+        f"Zwischen Merge und Lauf-Start liegen {abstand:.2f} s, der Satz sagt {fund['start']} s."
+    )
+    assert _ZAHL_ZU_WORT[fund["wort"]] == round(abstand), (
+        f"Gerundet sind das {round(abstand)} s, der Satz sagt «{fund['wort']}»."
+    )
+    assert _ORDNUNGSZAHL[len(re.findall(r"#\d+", vor_start["prs"]))] == fund["te"], (
+        f"Der Satz nennt die «{fund['te']}» Instanz, die Liste fuehrt "
+        f"{len(re.findall(r'#..', vor_start['prs']))} Laeufe."
+    )
+
+    reihe = [z["was"] for z in zeilen]
+    augen = next(i for i, w in enumerate(reihe) if w.startswith("👀"))
+    fertig = next(i for i, w in enumerate(reihe) if w.startswith("«Completed»"))
+    daumen = next(i for i, w in enumerate(reihe) if w.startswith("👍"))
+    assert augen < fertig < daumen, (
+        f"Die Abfolge steht in der Reihenfolge 👀 {augen}, Completed {fertig}, "
+        f"👍 {daumen} — damit traegt sie den About-Text nicht."
     )

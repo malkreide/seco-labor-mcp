@@ -90,8 +90,8 @@ vollen 24 Durchgänge und meldete «NACH 240 s IMMER NOCH NICHT COMPLETED». Der
 Lauf war nach **28 Sekunden** fertig.
 
 Gefährlich ist daran nicht der Fehlschlag, sondern dass er wie eine Messung
-aussah: 240 Sekunden hätten den längsten Lauf der Reihe um fast eine Minute
-überboten und damit genau die Abweichung belegt, nach der die Reihe sucht. Am
+aussah: 240 Sekunden hätten den damals längsten Lauf der Reihe um fast eine
+Minute überboten und damit genau die Abweichung belegt, nach der die Reihe sucht. Am
 22.11. bestätigte die blinde Probe fälschlich, hier hätte sie fälschlich
 widerlegt — dieselbe Ursache, entgegengesetzter Schaden. Die Richtung taugt
 also nicht als Erkennungsmerkmal.
@@ -792,11 +792,13 @@ auf, ist das kein Widerspruch, sondern das Ende der Spanne.
 | #112 | 14.12.2026 | 14:19:33 | 14:20:18 | 45 s |
 | #113 | 14.12.2026 | 19:12:21 | 19:13:11 | 50 s |
 | #114 | 15.12.2026 | 05:26:02 | 05:26:30 | 28 s |
+| #118 | 17.12.2026 | 05:40:29 | 05:45:12 | 4 min 43 s |
 
-Faktor sechs zwischen dem längsten und dem kürzesten, ohne dass sich am Repo
-etwas geändert hätte. Zehn der fünfzehn Läufe liegen dabei zwischen 47 s und
-1 min 01 s; darüber liegen nur #101 mit 1 min 20 s und #73 mit 3 min 11 s,
-darunter #114 mit 28 s, #110 mit 36 s und #112 mit 45 s. Die untere Kante des Bandes war
+Faktor zehn zwischen dem längsten und dem kürzesten, ohne dass sich am Repo
+etwas geändert hätte. Zehn der sechzehn Läufe liegen dabei zwischen 47 s und
+1 min 01 s; darüber liegen nur #101 mit 1 min 20 s, #73 mit 3 min 11 s und
+#118 mit 4 min 43 s, darunter #114 mit 28 s, #110 mit 36 s und #112 mit
+45 s. Die untere Kante des Bandes war
 zweimal getroffen — #75 und #102 liegen beide bei 47 s —, und gerade das
 machte sie nicht zum Boden: #110 unterbot sie um elf Sekunden.
 Diese Häufung ist keine Zusage, sondern die Versuchung: Gerade weil so viele
@@ -813,7 +815,7 @@ Marker stand um 16:26:07 noch `"status":"running"` mit
 `has_any_findings: null`, um 16:27:03 dann `"completed"` mit `false` — gleiche
 Kommentar-ID, unverändertes `created_at`.
 
-**Und zwölfmal urteilte Codex erst nach dem Merge.** Gegenübergestellt der
+**Und dreizehnmal urteilte Codex erst nach dem Merge.** Gegenübergestellt der
 Merge-Zeitpunkt aus `merged_at` und derselbe Statuskommentar, von seinem
 Erscheinen bis zum Urteil:
 
@@ -831,14 +833,15 @@ Erscheinen bis zum Urteil:
 | #101 | 03:44:43 | 03:44:51 | 03:46:11 | 1 min 28 s |
 | #102 | 04:14:58 | 04:15:11 | 04:15:58 | 1 min 00 s |
 | #117 | 14:56:26 | 14:56:41 | 14:57:33 | 1 min 07 s |
+| #118 | 05:40:18 | 05:40:29 | 05:45:12 | 4 min 54 s |
 
 Zwei Formen: Auf #73 stand die Tabelle sichtbar auf «Running», als gemergt
-wurde. In den anderen elf Fällen war der Kommentar zum Merge-Zeitpunkt noch
-gar nicht da — #75, #85, #91, #92, #97, #98, #99, #100, #101, #102 und #117
-fehlten ihm zwischen zwei und fünfzehn Sekunden. Auf #92, #99, #100, #101 und
-#102 lag der Merge sogar vor dem *Start* des Laufs — sieben, eine, sieben,
-fünf und neun Sekunden: Es gab zum Merge-Zeitpunkt nichts anzusehen, auch nicht für
-den, der hinsieht.
+wurde. In den anderen zwölf Fällen war der Kommentar zum Merge-Zeitpunkt noch
+gar nicht da — #75, #85, #91, #92, #97, #98, #99, #100, #101, #102, #117 und
+#118 fehlten ihm zwischen zwei und fünfzehn Sekunden. Auf #92, #99, #100,
+#101, #102 und #118 lag der Merge sogar vor dem *Start* des Laufs — sieben,
+eine, sieben, fünf, neun und acht Sekunden: Es gab zum Merge-Zeitpunkt nichts
+anzusehen, auch nicht für den, der hinsieht.
 
 Was das kostet, ist zweimal belegt. Auf #73 reichte Codex um 03:56:18 ein
 Review-Objekt mit einem P2-Befund ein, 1 min 44 s nach dem Merge. Der Befund
@@ -856,7 +859,7 @@ des Befunds schon in `main`; korrigiert wurde er im Folge-PR. Zweimal also,
 und beide Male traf der nachgereichte Befund genau die Stelle, die der
 gemergte PR gerade behandelte.
 
-Für die anderen zehn ist **nicht** bekannt, ob es etwas zu finden gab; alle
+Für die anderen elf ist **nicht** bekannt, ob es etwas zu finden gab; alle
 blieben befundlos. Das ist Glück, keine Entwarnung — die Reihenfolge war
 dieselbe. Befunde gab es bisher auf #73 und #101, und beide kamen nach dem
 Merge.
@@ -1148,6 +1151,123 @@ Drei Handgriffe daraus:
   auf #73 oder #101 je ein 👍 stand und wieder entfernt wurde, ist nicht
   festzustellen; die achtzehn Treffer sind belegt, die zwei Lücken nur als
   gegenwärtiger Zustand.
+
+**Und die Laufzeit ist aus allem herausgefallen: #118 brauchte 4 min 43 s.**
+Am 17.12.2026 lief Codex von 05:40:29 bis 05:45:12 — befundlos, `get_reviews`
+leer, Marker `has_any_findings: false`. Das ist der längste Lauf der Reihe,
+1 min 32 s über #73. Die Zeile steht oben in der Laufzeit-Tabelle, und mit ihr
+ist der Häufungssatz neu gerechnet — Faktor zehn und zehn von sechzehn Läufen
+im Band.
+
+Mitgenommen hat die Zeile das Beispiel, mit dem derselbe Absatz die Versuchung
+abwehrt: «Eine Regel wie «vier Minuten warten, dann ist es sicher» ist daraus
+nicht zu bauen.» Vier Minuten hätten hier um 43 Sekunden zu kurz gegriffen.
+Das Gegenbeispiel ist jetzt gemessen.
+
+**Erlaubt hat die Zeile keine Regel, und das ist der Punkt.** Die obere
+Eintragungsgrenze von 3 min 11 s stammt vom 14.12., und der Absatz vom 15.12.
+hat sie samt der unteren von 33 s wieder zurückgenommen — für die Laufzeit gilt
+seither gar keine. Überschritten ist sie trotzdem: Sie war der höchste gemessene
+Wert jenes Tages, und der nächste Lauf darüber hat sie geholt, wie vor ihr die
+Kante bei 47 s, die Schwelle bei 33 s und die Band-Bedingung. Nachgezogen wird
+sie nicht; auf 4 min 43 s zu setzen wäre dieselbe Figur, die gestern bei der
+15-Sekunden-Spanne schon einmal abgelehnt wurde. Eingetragen ist die Zeile aus
+dem Grund, den der Absatz vom 15.12. nennt: Wer einen solchen Lauf sieht, trägt
+ihn ein, weil er etwas Neues zeigt, und nicht, weil eine Zahl es vorher erlaubt
+hat. Neu ist hier nicht die Zahl, sondern das, was im selben Lauf daneben zu
+sehen war.
+
+**Die Ordnungszahlen in den beiden Absätzen davor bleiben, wo sie sind.**
+«Viermal ist hier eine am gemessenen Rand gezogen worden» vom 15.12. und «die
+fünfte Grenze am gemessenen Rand» vom 16.12. zählen den Stand ihres Tages;
+nach heute wären es fünf gefallene und eine sechste zu ziehen. Beide Sätze
+nachzurechnen hiesse, eine Behauptung über einen vergangenen Tag umzuschreiben
+— genau die Falle, die der Absatz zu den zwei Arten von Zahl beschreibt. Dies
+ist ihre erste Anwendung ausserhalb des Faktors.
+
+**Und zugeschlagen hat die Falle zum ersten Mal in den Tests.** Derselbe Absatz
+sagt voraus, ein Gate, das gegen die Gegenwart rechne, könne ein Zitat genauso
+umschreiben wie ein Suchen-und-Ersetzen. Die sechzehnte Zeile hat genau das
+ausgelöst: Vier Tests fielen, und keiner zeigte auf einen Fehler im Text.
+
+| Test | rechnete gegen | wogegen der Satz steht |
+|---|---|---|
+| `test_die_neuen_grenzen_umschliessen_alles_gemessene` | alle Zeilen | «3 min 11 s», den Stand vom 14.12. |
+| `test_die_laufzeit_bekommt_keine_grenze_mehr` | alle Zeilen | «fünfzehn Läufe», den Stand vom 15.12. |
+| `test_die_lange_spanne_ist_wirklich_die_erste` | alle ausser #117 | «die elf Zeilen davor» |
+| `test_die_zahlen_des_absatzes_gehen_auf` | alle Zeilen | «den damals längsten Lauf», 15.12. |
+
+Die ersten beiden rechneten einen datierten Satz gegen die heutige Tabelle und
+verlangten damit, ihn umzuschreiben. Der dritte las «davor» als «alle anderen»
+— das stimmte, solange #117 die letzte Zeile war, und wurde mit der nächsten
+falsch, ohne dass am Satz etwas dran wäre. Gerechnet wird jetzt in allen vier
+Fällen gegen die Zeilen, die am Tag des Satzes dastanden.
+
+**Der vierte stand in einer anderen Datei, und nur die ganze Suite zeigte ihn.**
+Die ersten drei fielen beim Lauf der Datei, an der gerade gearbeitet wurde; der
+vierte hängt am Absatz über den blinden `jq`-Filter und rechnet die 240
+gemeldeten Sekunden gegen den höchsten Wert der Tabelle. Mit 283 s war das
+Gegenbeispiel jenes Absatzes plötzlich keines mehr — und das stand erst im
+Gate-Lauf der vollen Suite. Wer nach einem Eintrag nur die Tests der
+bearbeiteten Datei fährt, sieht drei von vier.
+
+Zwei weitere Gates derselben Art in derselben Datei standen noch grün: Sie halten die 28 s des
+#114-Absatzes als «kürzeste Laufzeit der Reihe» gegen das Minimum der ganzen
+Tabelle und wären erst bei einem Lauf darunter rot geworden — also bei
+demselben Anlass, zu dem der Absatz daneben ausdrücklich keine neue Grenze
+mehr zieht. Sie haben den Stichtag vorsorglich bekommen; grün zu sein ist bei
+dieser Bauart kein Befund, sondern der Zustand vor dem nächsten Lauf.
+
+Dass er trägt, ist an einer hypothetischen siebzehnten Zeile von 20 s
+gemessen: Mit Stichtag bleiben beide grün, ohne ihn fallen beide — und der
+lebende Häufungssatz fällt in beiden Fällen, wie er soll. Ohne diesen
+Gegensatz wäre «vorsorglich nachgezogen» bloss behauptet; die beiden Gates
+sind ja auch ohne Stichtag grün, solange keine solche Zeile dasteht.
+
+Der Handgriff daraus: **Ein Gate über einem datierten Satz braucht denselben
+Stichtag wie der Satz.** Sonst ist es kein Schutz, sondern der Mechanismus, vor
+dem der Satz warnt — und es meldet sich als roter Test, also an der Stelle, an
+der man am ehesten den Text nachzieht statt die Messung.
+
+**Und die Reaktion hat ein Gegenstück: 👀 während des Laufs, und es wird
+wieder entfernt.** Weil der Entwurf auf «ready» ging, war ein Lauf zum ersten
+Mal von Anfang an mitzulesen:
+
+| Zeitpunkt (UTC) | was |
+|---|---|
+| 05:40:14 | «ready» |
+| 05:40:18 | Merge |
+| 05:40:25.70 | Lauf-Start, «Running since» in der Statustabelle |
+| 05:40:29 | Statuskommentar erscheint, Marker auf `running` |
+| 05:40:32 | 👀 am PR-Körper |
+| 05:45:11.31 | «Completed» in der Statustabelle |
+| 05:45:12 | `updated_at`, Marker auf `completed` |
+| 05:45:14 | 👍 am PR-Körper — und das 👀 ist weg |
+
+Damit ist der About-Text in beiden Hälften belegt und nicht nur in der einen.
+Beantwortet ist auch die Frage aus dem Absatz zu #117, auf genau dem Weg, den
+er nennt: Während des Laufs führt die Statustabelle den Start, hier 7,7
+Sekunden nach dem Merge — die sechste Instanz von «der Merge lag vor dem Start
+des Laufs». In der Liste oben steht sie als acht Sekunden, auf ganze Sekunden
+gerundet wie die fünf davor.
+
+**Das macht die beiden Lücken kleiner, nicht grösser.** Der dritte Handgriff
+oben sagt, es sei nicht festzustellen, ob auf #73 oder #101 je ein 👍 stand und
+wieder entfernt wurde. Das bleibt richtig — aber dass dieser Bot Reaktionen
+zurücknimmt, ist jetzt gemessen, und zwar an derselben Stelle. Ein fehlendes
+👍 heisst also noch weniger als dort steht: Es kann nie eines gegeben haben
+oder eines, das wieder wegging.
+
+**Und ein vierter Fehlgriff desselben Extraktors, diesmal gefangen.** Das
+Muster `Running since ([\d:.T Z-]+)` traf nicht, weil die Statustabelle den
+Zeitstempel in ein `<relative-time datetime="…">` packt: Hinter «since» steht
+ein `<` und keine Ziffer. Gemeldet wurde «kein Running since» — und das sah
+aus wie der Befund, die Tabelle führe den Start gar nicht, also wie die
+Lesart, die der Absatz zu #117 für den *fertigen* Kommentar richtig festhält
+und die für den laufenden falsch gewesen wäre. Aufgefallen ist es nur, weil
+derselbe Durchgang den Marker auf *jeden* Zustand prüfte und `running` ausgab.
+Die Positivkontrolle aus Teil 1 hat hier zum ersten Mal einen Fehlgriff
+verhindert, statt ihn hinterher zu erklären.
 
 ### Wenn zwei Agenten dasselbe tun
 
