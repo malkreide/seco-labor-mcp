@@ -1425,3 +1425,161 @@ def test_die_laufzeit_bekommt_keine_grenze_mehr() -> None:
         "Hinter dem Rueckzug steht wieder eine Eintragungsregel — dann ist die "
         "Figur, vor der der Absatz warnt, zum fuenften Mal gebaut."
     )
+
+
+# ----------------------------------------------------------------------------
+# Die erste Spanne ueber dreizehn Sekunden (16.12.2026)
+#
+# #117 ist der erste Lauf, der nicht ueber die Laufzeit in den Abschnitt kommt,
+# sondern ueber den Abstand zwischen Merge und Erscheinen des Kommentars. Die
+# Regel nennt dafuer eine Schwelle; geprueft wird hier, dass der Absatz sie
+# wirklich reisst und nicht bloss behauptet, sie zu reissen — und dass die
+# Zahl daneben, die 19 Sekunden bis zum Kommentar, gegen #112 aufgeht.
+# ----------------------------------------------------------------------------
+
+_SPANNE_ERSTMALS = re.compile(
+    r"\*\*Und die Spanne ist erstmals über dreizehn Sekunden: (?P<pr>#\d+)\.\*\* "
+    r"Am [\d.]+ wurde der Entwurf um (?P<ready>\d\d:\d\d:\d\d) auf «ready» "
+    r"gesetzt, um (?P<merge>\d\d:\d\d:\d\d) gemergt, der Statuskommentar "
+    r"erschien um (?P<kommentar>\d\d:\d\d:\d\d), und um "
+    r"(?P<urteil>\d\d:\d\d:\d\d) stand das Urteil — befundlos, `get_reviews` "
+    r"leer\. Zwischen Merge und Erscheinen liegen \*\*(?P<spanne>\d+) "
+    r"Sekunden\*\*; die grösste Spanne der (?P<zeilen>\w+) Zeilen davor lag bei "
+    r"(?P<vorher>\d+) s auf (?P<vorher_pr>#\d+)\."
+)
+
+_READY_ABSTAND = re.compile(
+    r"auf «ready» bis zum Erscheinen des Kommentars waren es \*\*(?P<sek>\d+) "
+    r"Sekunden\*\*\."
+)
+
+_ZU_FRUEH = re.compile(r"ist hier (?P<wort>\w+) Sekunden zu früh")
+
+_FUENFTE_GRENZE = re.compile(
+    r"Sie bei (?P<neu>\d+) s neu anzusetzen wäre die (?P<ordnung>\w+) Grenze am "
+    r"gemessenen Rand, und (?P<gefallen>\w+) davon hat der jeweils nächste Lauf "
+    r"überschritten\."
+)
+
+_VIERMAL = re.compile(
+    r"\*\*Die Laufzeit bekommt deshalb keine Grenze mehr\.\*\* (?P<wort>\w+)mal "
+    r"ist hier eine am gemessenen Rand gezogen worden"
+)
+
+_ZAHL_ZU_WORT = {wort: zahl for zahl, wort in _ZAHLWORT.items()}
+
+
+def test_der_erkenner_findet_die_erste_lange_spanne() -> None:
+    """Kontrolle vor der Messung, und die Zeiten gegen die Tabellenzeile.
+
+    Der Absatz nennt vier Zeitpunkte; zwei davon stehen auch in der
+    Merge-Tabelle. Gehen sie auseinander, stammt einer aus einer anderen
+    Abfrage — genau der Fehler, den der Kopf dieser Datei beschreibt.
+    """
+    fall = _genau_einer(_SPANNE_ERSTMALS, "Der Satz zur ersten langen Spanne")
+    assert _sek(fall["ready"]) < _sek(fall["merge"]) < _sek(fall["kommentar"]), (
+        f"{fall['pr']}: Die drei Zeitpunkte stehen nicht in der Reihenfolge "
+        "«ready», Merge, Kommentar — dann beschreibt der Absatz einen anderen "
+        "Ablauf, als er behauptet."
+    )
+
+    zeile = [z for z in _tabelle(_MERGE) if z["PR"] == fall["pr"]]
+    assert len(zeile) == 1, f"{fall['pr']} steht {len(zeile)}x in der Merge-Tabelle."
+    assert (zeile[0]["Merge"], zeile[0]["Kommentar erscheint"], zeile[0]["Urteil steht"]) == (
+        fall["merge"],
+        fall["kommentar"],
+        fall["urteil"],
+    ), f"{fall['pr']}: Absatz und Tabellenzeile nennen verschiedene Zeiten."
+
+    gerechnet = _sek(fall["kommentar"]) - _sek(fall["merge"])
+    assert gerechnet == int(fall["spanne"]), (
+        f"{fall['pr']}: {fall['merge']} bis {fall['kommentar']} sind "
+        f"{gerechnet} s, der Satz sagt {fall['spanne']} s"
+    )
+
+
+def test_die_lange_spanne_ist_wirklich_die_erste() -> None:
+    """Die Zusicherung: Vor #117 war keine Spanne so gross.
+
+    Gerechnet gegen die Merge-Tabelle, nicht gegen eine Wiederholung des
+    Satzes. Faellt dieser Test, ist #117 kein Eintragungsgrund — dann gehoert
+    der Absatz gestrichen und nicht die Zusicherung gelockert.
+    """
+    fall = _genau_einer(_SPANNE_ERSTMALS, "Der Satz zur ersten langen Spanne")
+    andere = {
+        z["PR"]: _sek(z["Kommentar erscheint"]) - _sek(z["Merge"])
+        for z in _tabelle(_MERGE)
+        if z["PR"] != fall["pr"]
+    }
+    assert andere, "Die Merge-Tabelle fuehrt ausser diesem Lauf keinen weiteren."
+
+    assert _ZAHL_ZU_WORT[fall["zeilen"]] == len(andere), (
+        f"Der Satz spricht von {fall['zeilen']} Zeilen davor, die Tabelle "
+        f"fuehrt {len(andere)} andere."
+    )
+
+    groesster = max(andere, key=lambda pr: andere[pr])
+    assert groesster == fall["vorher_pr"], (
+        f"Die groesste Spanne davor hat {groesster} mit {andere[groesster]} s, "
+        f"der Satz nennt {fall['vorher_pr']}."
+    )
+    assert andere[groesster] == int(fall["vorher"]), (
+        f"{groesster} hat {andere[groesster]} s, der Satz sagt {fall['vorher']} s"
+    )
+    assert int(fall["spanne"]) > andere[groesster], (
+        f"{fall['pr']} liegt mit {fall['spanne']} s nicht ueber der groessten "
+        f"Spanne davor ({andere[groesster]} s) — keine Abweichung."
+    )
+
+
+def test_die_ready_zahl_geht_gegen_112_auf() -> None:
+    """Die 19 Sekunden und das «zu früh» gegen die beiden Absaetze.
+
+    Beide Zahlen sind aus Zeitpunkten gerechnet, die anderswo in der Datei
+    stehen: die 19 aus «ready» und Kommentar dieses Absatzes, das «zu früh»
+    aus der Differenz zu den dreizehn Sekunden von #112. Bleibt eine stehen,
+    waehrend sich die andere aendert, behauptet der Absatz eine Vorsicht, die
+    er nicht mehr rechnet.
+    """
+    fall = _genau_einer(_SPANNE_ERSTMALS, "Der Satz zur ersten langen Spanne")
+    abstand = _genau_einer(_READY_ABSTAND, "Der Satz zum Abstand ab «ready»")
+    gerechnet = _sek(fall["kommentar"]) - _sek(fall["ready"])
+    assert gerechnet == int(abstand["sek"]), (
+        f"{fall['ready']} bis {fall['kommentar']} sind {gerechnet} s, der Satz "
+        f"sagt {abstand['sek']} s"
+    )
+
+    # #112 ist der Lauf, an dem die dreizehn Sekunden gemessen wurden.
+    zwoelf = _genau_einer(_VOR_DEM_MERGE, "Der Satz zum Urteil vor dem Merge")
+    wartezeit = _sek(zwoelf["kommentar"]) - _sek(zwoelf["ready"])
+    zu_frueh = _genau_einer(_ZU_FRUEH, "Der Satz zum «zu früh»")
+    assert _ZAHL_ZU_WORT[zu_frueh["wort"]] == gerechnet - wartezeit, (
+        f"{gerechnet} s hier gegen {wartezeit} s auf {zwoelf['pr']} sind "
+        f"{gerechnet - wartezeit} s, der Satz sagt «{zu_frueh['wort']}»"
+    )
+
+
+def test_die_nicht_gezogene_grenze_zaehlt_die_gefallenen() -> None:
+    """Die «fünfte Grenze» gegen die vier, die der Abschnitt zaehlt.
+
+    Zwei Zahlwoerter in einem Satz, beide abhaengig von einem Absatz weiter
+    oben. Waechst dort die Zahl der gefallenen Grenzen, muss sie hier
+    mitwachsen — sonst steht die Begruendung auf einer Zahl von gestern.
+    """
+    grenze = _genau_einer(_FUENFTE_GRENZE, "Der Satz zur nicht gezogenen Schwelle")
+    viermal = _genau_einer(_VIERMAL, "Der Satz zu den vier gefallenen Grenzen")
+    gefallen = _ZAHL_ZU_WORT[viermal["wort"].lower()]
+
+    assert _ZAHL_ZU_WORT[grenze["gefallen"].lower()] == gefallen, (
+        f"Der Abschnitt zaehlt {gefallen} gefallene Grenzen, der Satz sagt «{grenze['gefallen']}»."
+    )
+    assert _ORDNUNGSZAHL[gefallen + 1] == grenze["ordnung"], (
+        f"Nach {gefallen} gefallenen Grenzen waere eine neue die "
+        f"{_ORDNUNGSZAHL[gefallen + 1]}, der Satz sagt «{grenze['ordnung']}»."
+    )
+
+    fall = _genau_einer(_SPANNE_ERSTMALS, "Der Satz zur ersten langen Spanne")
+    assert int(grenze["neu"]) == int(fall["spanne"]), (
+        f"Die nicht gezogene Grenze laege bei {grenze['neu']} s, die gemessene "
+        f"Spanne ist {fall['spanne']} s — zwei verschiedene Zahlen."
+    )

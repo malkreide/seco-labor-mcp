@@ -646,7 +646,9 @@ Wer «geprüft und sauber» am Befundlos-Kommentar festmacht, findet ihn hier
 über zehn Wochen nicht und bucht jeden sauberen Lauf als ausgefallenen.
 Belastbar ist das Paar: Tabelle auf «Completed» **und** `get_reviews` leer.
 «Completed» allein sagt nur, dass ein Lauf stattfand — auf PR #73 stand es
-zur selben Minute wie ein P2-Befund im Review-Objekt.
+zur selben Minute wie ein P2-Befund im Review-Objekt. Ein drittes, einfacheres
+Zeichen stand die ganze Zeit daneben und wurde nicht gelesen; es ist am
+16.12.2026 gemessen und steht am Ende dieses Abschnitts.
 
 **Ein Lauf, der nicht stattfindet, meldet sich als gewöhnlicher Kommentar.** Am
 22.11.2026 um 18:42:35 UTC stand auf PR #100 statt des Statuskommentars dies,
@@ -811,7 +813,7 @@ Marker stand um 16:26:07 noch `"status":"running"` mit
 `has_any_findings: null`, um 16:27:03 dann `"completed"` mit `false` — gleiche
 Kommentar-ID, unverändertes `created_at`.
 
-**Und elfmal urteilte Codex erst nach dem Merge.** Gegenübergestellt der
+**Und zwölfmal urteilte Codex erst nach dem Merge.** Gegenübergestellt der
 Merge-Zeitpunkt aus `merged_at` und derselbe Statuskommentar, von seinem
 Erscheinen bis zum Urteil:
 
@@ -828,13 +830,14 @@ Erscheinen bis zum Urteil:
 | #100 | 18:59:31 | 18:59:43 | 19:00:38 | 1 min 07 s |
 | #101 | 03:44:43 | 03:44:51 | 03:46:11 | 1 min 28 s |
 | #102 | 04:14:58 | 04:15:11 | 04:15:58 | 1 min 00 s |
+| #117 | 14:56:26 | 14:56:41 | 14:57:33 | 1 min 07 s |
 
 Zwei Formen: Auf #73 stand die Tabelle sichtbar auf «Running», als gemergt
-wurde. In den anderen zehn Fällen war der Kommentar zum Merge-Zeitpunkt noch
-gar nicht da — #75, #85, #91, #92, #97, #98, #99, #100, #101 und #102 fehlten
-ihm zwischen zwei und dreizehn Sekunden. Auf #92, #99, #100, #101 und #102 lag
-der Merge sogar vor dem *Start* des Laufs — sieben, eine, sieben, fünf und
-neun Sekunden: Es gab zum Merge-Zeitpunkt nichts anzusehen, auch nicht für
+wurde. In den anderen elf Fällen war der Kommentar zum Merge-Zeitpunkt noch
+gar nicht da — #75, #85, #91, #92, #97, #98, #99, #100, #101, #102 und #117
+fehlten ihm zwischen zwei und fünfzehn Sekunden. Auf #92, #99, #100, #101 und
+#102 lag der Merge sogar vor dem *Start* des Laufs — sieben, eine, sieben,
+fünf und neun Sekunden: Es gab zum Merge-Zeitpunkt nichts anzusehen, auch nicht für
 den, der hinsieht.
 
 Was das kostet, ist zweimal belegt. Auf #73 reichte Codex um 03:56:18 ein
@@ -853,7 +856,7 @@ des Befunds schon in `main`; korrigiert wurde er im Folge-PR. Zweimal also,
 und beide Male traf der nachgereichte Befund genau die Stelle, die der
 gemergte PR gerade behandelte.
 
-Für die anderen neun ist **nicht** bekannt, ob es etwas zu finden gab; alle
+Für die anderen zehn ist **nicht** bekannt, ob es etwas zu finden gab; alle
 blieben befundlos. Das ist Glück, keine Entwarnung — die Reihenfolge war
 dieselbe. Befunde gab es bisher auf #73 und #101, und beide kamen nach dem
 Merge.
@@ -1073,6 +1076,78 @@ Teil 2, nur eine Ebene höher: Ein Suchen-und-Ersetzen trifft zwei Arten von
 Zahl, und ein Gate, das gegen die Gegenwart rechnet, kann dasselbe tun.
 Gehalten wird ab jetzt die lebende Hälfte; die Zitate bleiben stehen, wo sie
 stehen.
+
+**Und die Spanne ist erstmals über dreizehn Sekunden: #117.** Am 16.12.2026
+wurde der Entwurf um 14:56:22 auf «ready» gesetzt, um 14:56:26 gemergt, der
+Statuskommentar erschien um 14:56:41, und um 14:57:33 stand das Urteil —
+befundlos, `get_reviews` leer. Zwischen Merge und Erscheinen liegen **15
+Sekunden**; die grösste Spanne der elf Zeilen davor lag bei 13 s auf #102.
+Damit ist der zweite Eintragungsgrund der Regel eingetreten, und die Zeile
+steht oben in der Merge-Tabelle. Die Laufzeit von 52 s bleibt nach dem Absatz
+darüber unerwähnt — sie liegt mitten im Gemessenen.
+
+**Teuer ist daran nicht die Spanne, sondern die Zahl daneben.** Vom Umschalten
+auf «ready» bis zum Erscheinen des Kommentars waren es **19 Sekunden**. Der
+Absatz zu #112 hält fest, eine Minute Warten sei nicht nötig gewesen — «nach
+dreizehn Sekunden stand der Kommentar da». Wer diese dreizehn Sekunden als
+Wartezeit nimmt, ist hier sechs Sekunden zu früh und sieht wieder auf eine
+Leerstelle. Dieselbe Figur wie die vier gefallenen Laufzeit-Grenzen, eine
+Ebene höher: an einem Lauf abgelesen, gelesen wie eine Zusage. Der Satz zu
+#112 bleibt stehen, weil er den 14.12. richtig beschreibt; gewartet wird auf
+den Status und nicht auf eine Zahl.
+
+**Die Schwelle der Regel wird trotzdem nicht nachgezogen.** Sie bei 15 s neu
+anzusetzen wäre die fünfte Grenze am gemessenen Rand, und vier davon hat der
+jeweils nächste Lauf überschritten. Sie sagt ohnehin nichts darüber, wo die
+nächste Spanne liegt — sie markiert nur, oberhalb welcher Linie eine Spanne
+bisher etwas mitbrachte. Bei #117 war das nicht die Spanne, sondern die 19
+Sekunden.
+
+Ungemessen bleibt, ob der Merge auch hier vor dem *Start* des Laufs lag. Die
+Statustabelle führt «Running since» nur, solange der Lauf läuft; im fertigen
+Kommentar steht allein «Completed 14:57:32.640659Z». Wer das wissen will, muss
+während des Laufs hinsehen — nachträglich gibt der Kommentar es nicht her.
+
+**Und die Befundlos-Meldung war nie weg: sie ist eine Reaktion.** Im selben
+Kommentar steht unter «About Codex in GitHub», was der Bot tut — «Codex reacts
+with 👀 while any review is running, comments if it has suggestions, and
+reacts with 👍 once all reviews finish with no findings.» Der Satz steht dort
+wortgleich seit #73 vom 9.9.2026, also seit dem ersten gemessenen Lauf.
+Nachgemessen über alle zwanzig PRs dieses Repos mit Statuskommentar
+(Positivkontrolle ausgegeben: 20 von 20 ergaben eine Statuszeile, 18 von 20
+tragen die Reaktion):
+
+| | 👍 am PR-Körper | `get_reviews` |
+|---|---|---|
+| die 18 befundlosen Läufe | ja, 2–3 s nach dem Urteil | leer |
+| #73 und #101, die Läufe mit Befund | **keine** | je ein Review |
+
+Die Reaktion sitzt am **Körper des PR** und nicht am Statuskommentar — der
+trägt auf #117 gar keine. Als Gegenprobe: #107, ein Dependabot-PR ohne Lauf,
+trägt weder Statuskommentar noch Reaktion. Damit steht eine Abfrage auf
+`issues/<n>/reactions` und ein Wahrheitswert für das, wofür oben zwei Abfragen
+und eine Marker-Auswertung stehen.
+
+**Was sie nicht kann, ist das Wichtigere.** Ihre Abwesenheit heisst dreierlei:
+Der Lauf läuft noch, er hat einen Befund, oder es gab gar keinen Lauf. Die
+Absagen auf #100 und #113 sähen hier aus wie ein Befund. Sie ist also genau an
+der Stelle stumm, an der dieser Abschnitt teuer geworden ist, und ersetzt das
+Paar nicht — vorhanden bestätigt sie es, fehlend sagt sie nichts.
+
+Drei Handgriffe daraus:
+
+- **Den Hinweistext lesen, bevor man ein Fehlen deutet.** Der Bot beschreibt
+  sein eigenes Verhalten in genau dem Kommentar, der hier zehn Wochen lang als
+  Beleg für die abwesende Befundlos-Meldung gelesen wurde. Gelesen wurden
+  davon der Marker und die Statustabelle.
+- **Ein Zeichen, das nur im Erfolgsfall erscheint, ist keine Statusquelle.**
+  Vorhanden heisst «fertig und ohne Befund», fehlend heisst nichts
+  Bestimmtes — dieselbe Asymmetrie wie beim fehlenden Statuskommentar, mit
+  vertauschten Vorzeichen.
+- **Reaktionen tragen keine Geschichte.** Die API nennt nur `created_at`. Ob
+  auf #73 oder #101 je ein 👍 stand und wieder entfernt wurde, ist nicht
+  festzustellen; die achtzehn Treffer sind belegt, die zwei Lücken nur als
+  gegenwärtiger Zustand.
 
 ### Wenn zwei Agenten dasselbe tun
 
