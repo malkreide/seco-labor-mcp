@@ -1289,9 +1289,10 @@ Der Marker kam am 13.11.2026 genau dafür, dass «kein Befund» als Feld dasteht
 und nicht als abwesender Kommentar. Auf #119 steht das Feld auf `null`, bei
 `status: "completed"` — ebenso `has_unresolved_findings`. Das 👍 wiederum war
 gestern als drittes, einfacheres Zeichen eingetragen, 18 von 18. Hier ist es
-zweieinhalb Minuten nach dem Urteil nicht da; die Kontrolle dazu ist, dass es
-auf #117 und #118 weiterhin steht, Reaktionen also nicht nachträglich
-aufgeräumt werden.
+gut sieben Stunden nach dem Urteil nicht da — nachgesehen um 07:01, um 07:02
+und um 14:09 UTC, und der Statuskommentar trägt seit 07:00:45 kein neues
+`updated_at`. Die Kontrolle dazu ist, dass das 👍 auf #117 und #118 weiterhin
+steht, Reaktionen also nicht nachträglich aufgeräumt werden.
 
 **Was das für das tragende Paar heisst.** «Tabelle auf Completed und
 `get_reviews` leer» liest diesen PR als geprüft und sauber. Das kann stimmen —
@@ -1302,10 +1303,11 @@ trägt damit weniger, als es gestern noch schien: Es unterscheidet «sauber» vo
 «ungeprüft», nicht aber «sauber» von «fertig geworden, ohne es zu sagen».
 
 **Ungemessen bleibt, warum.** Ob `null` einen Abbruch meint oder bloss eine
-andere Schreibweise für dasselbe, ob das 👍 später doch noch kommt, und ob die
-`security_review`-Hälfte etwas damit zu tun hat — die steht zwar auf jedem
-Feld `null`, war aber in jedem gemessenen Lauf leer und taugt deshalb nicht
-zur Unterscheidung. Ein Lauf gibt das nicht her. Was er hergibt, ist die
+andere Schreibweise für dasselbe, und ob die `security_review`-Hälfte etwas
+damit zu tun hat — die steht zwar auf jedem Feld `null`, war aber in jedem
+gemessenen Lauf leer und taugt deshalb nicht zur Unterscheidung. Ein Lauf gibt
+das nicht her. Nicht mehr offen ist dagegen, ob das 👍 nachkommt: Sieben
+Stunden später steht weder eine Reaktion noch ein neuer Marker da. Was er hergibt, ist die
 Warnung: Ein Feld, das auf 18 Läufen `false` war, kann auf dem nächsten `null`
 sein, ohne dass sich sonst etwas ändert.
 
