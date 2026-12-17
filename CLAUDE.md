@@ -815,7 +815,7 @@ Marker stand um 16:26:07 noch `"status":"running"` mit
 `has_any_findings: null`, um 16:27:03 dann `"completed"` mit `false` — gleiche
 Kommentar-ID, unverändertes `created_at`.
 
-**Und dreizehnmal urteilte Codex erst nach dem Merge.** Gegenübergestellt der
+**Und vierzehnmal urteilte Codex erst nach dem Merge.** Gegenübergestellt der
 Merge-Zeitpunkt aus `merged_at` und derselbe Statuskommentar, von seinem
 Erscheinen bis zum Urteil:
 
@@ -834,11 +834,12 @@ Erscheinen bis zum Urteil:
 | #102 | 04:14:58 | 04:15:11 | 04:15:58 | 1 min 00 s |
 | #117 | 14:56:26 | 14:56:41 | 14:57:33 | 1 min 07 s |
 | #118 | 05:40:18 | 05:40:29 | 05:45:12 | 4 min 54 s |
+| #119 | 06:59:13 | 06:59:48 | 07:00:45 | 1 min 32 s |
 
 Zwei Formen: Auf #73 stand die Tabelle sichtbar auf «Running», als gemergt
-wurde. In den anderen zwölf Fällen war der Kommentar zum Merge-Zeitpunkt noch
-gar nicht da — #75, #85, #91, #92, #97, #98, #99, #100, #101, #102, #117 und
-#118 fehlten ihm zwischen zwei und fünfzehn Sekunden. Auf #92, #99, #100,
+wurde. In den anderen dreizehn Fällen war der Kommentar zum Merge-Zeitpunkt
+noch gar nicht da — #75, #85, #91, #92, #97, #98, #99, #100, #101, #102, #117,
+#118 und #119 fehlten ihm zwischen zwei und fünfunddreissig Sekunden. Auf #92, #99, #100,
 #101, #102 und #118 lag der Merge sogar vor dem *Start* des Laufs — sieben,
 eine, sieben, fünf, neun und acht Sekunden: Es gab zum Merge-Zeitpunkt nichts
 anzusehen, auch nicht für den, der hinsieht.
@@ -859,8 +860,9 @@ des Befunds schon in `main`; korrigiert wurde er im Folge-PR. Zweimal also,
 und beide Male traf der nachgereichte Befund genau die Stelle, die der
 gemergte PR gerade behandelte.
 
-Für die anderen elf ist **nicht** bekannt, ob es etwas zu finden gab; alle
-blieben befundlos. Das ist Glück, keine Entwarnung — die Reihenfolge war
+Für die anderen zwölf ist **nicht** bekannt, ob es etwas zu finden gab; elf
+blieben befundlos, und #119 hat es nicht gesagt — dazu der Absatz am Ende
+dieses Abschnitts. Das ist Glück, keine Entwarnung — die Reihenfolge war
 dieselbe. Befunde gab es bisher auf #73 und #101, und beide kamen nach dem
 Merge.
 
@@ -1268,6 +1270,62 @@ und die für den laufenden falsch gewesen wäre. Aufgefallen ist es nur, weil
 derselbe Durchgang den Marker auf *jeden* Zustand prüfte und `running` ausgab.
 Die Positivkontrolle aus Teil 1 hat hier zum ersten Mal einen Fehlgriff
 verhindert, statt ihn hinterher zu erklären.
+
+**Und ein Lauf hat zum ersten Mal gar nichts gesagt: #119.** Am 17.12.2026, gut
+eine Stunde nach #118, lief Codex auf demselben Weg — «ready» 06:59:11, Merge
+06:59:13, Statuskommentar 06:59:48, Urteil 07:00:45, Trigger «Draft marked
+ready», Commit `5a90675`. Die Statustabelle steht auf ✅ Completed wie bei jedem
+sauberen Lauf, `get_reviews` ist leer, am Diff steht kein Review-Kommentar. Und
+doch fehlen beide Bestätigungen, die dieser Abschnitt sich erarbeitet hat:
+
+| Signal | bei den 18 gemessenen sauberen Läufen | auf #119 |
+|---|---|---|
+| Marker `has_any_findings` | `false` | **`null`** |
+| 👍 am PR-Körper | ja, 2–3 s nach dem Urteil | **keines** |
+| Statustabelle | ✅ Completed | ✅ Completed |
+| `get_reviews` | leer | leer |
+
+Der Marker kam am 13.11.2026 genau dafür, dass «kein Befund» als Feld dasteht
+und nicht als abwesender Kommentar. Auf #119 steht das Feld auf `null`, bei
+`status: "completed"` — ebenso `has_unresolved_findings`. Das 👍 wiederum war
+gestern als drittes, einfacheres Zeichen eingetragen, 18 von 18. Hier ist es
+zweieinhalb Minuten nach dem Urteil nicht da; die Kontrolle dazu ist, dass es
+auf #117 und #118 weiterhin steht, Reaktionen also nicht nachträglich
+aufgeräumt werden.
+
+**Was das für das tragende Paar heisst.** «Tabelle auf Completed und
+`get_reviews` leer» liest diesen PR als geprüft und sauber. Das kann stimmen —
+die Befund-Form ist es jedenfalls nicht, denn auf #73 und #101 lag je ein
+Review-Objekt vor, und hier liegt keines. Aber die beiden Signale, die den
+Schluss bestätigen sollten, bestätigen ihn nicht, sondern schweigen. Das Paar
+trägt damit weniger, als es gestern noch schien: Es unterscheidet «sauber» von
+«ungeprüft», nicht aber «sauber» von «fertig geworden, ohne es zu sagen».
+
+**Ungemessen bleibt, warum.** Ob `null` einen Abbruch meint oder bloss eine
+andere Schreibweise für dasselbe, ob das 👍 später doch noch kommt, und ob die
+`security_review`-Hälfte etwas damit zu tun hat — die steht zwar auf jedem
+Feld `null`, war aber in jedem gemessenen Lauf leer und taugt deshalb nicht
+zur Unterscheidung. Ein Lauf gibt das nicht her. Was er hergibt, ist die
+Warnung: Ein Feld, das auf 18 Läufen `false` war, kann auf dem nächsten `null`
+sein, ohne dass sich sonst etwas ändert.
+
+**Eine Beobachtung von #118 ist dabei schärfer geworden.** Dort verschwand das
+👀 im selben Moment, in dem das 👍 erschien, und beides zusammen liess offen,
+woran die Rücknahme hängt. Auf #119 verschwindet das 👀 — um 07:00:03 gesetzt —
+ohne dass ein 👍 folgt. Die Rücknahme hängt also am Abschluss des Laufs und
+nicht am Daumen.
+
+**Und die Spanne ist auf 35 Sekunden gesprungen.** Merge 06:59:13, Kommentar
+06:59:48: mehr als das Doppelte des bisherigen Höchstwerts von 15 s auf #117,
+der selbst erst gestern die 13 s von #102 abgelöst hat. Die Zeile steht oben in
+der Merge-Tabelle. Von «ready» bis zum Kommentar waren es 37 Sekunden — der
+Absatz zu #117 hält schon fest, dass diese Zahl keine Wartezeit ist; hier ist
+sie fast doppelt so gross wie dort.
+
+**Die Laufzeit bleibt draussen.** 57 s, mitten im Gemessenen — nach dem Absatz
+vom 15.12. wird dafür gar nichts mehr nachgetragen, und auch die Figur
+«interessant, also doch» greift nicht: An diesem Lauf ist die Laufzeit das
+einzig Gewöhnliche.
 
 ### Wenn zwei Agenten dasselbe tun
 
