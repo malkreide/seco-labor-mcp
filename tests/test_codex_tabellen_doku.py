@@ -63,6 +63,7 @@ _ZAHLWORT = {
     15: "fünfzehn",
     16: "sechzehn",
     19: "neunzehn",
+    35: "fünfunddreissig",
 }
 
 
@@ -1857,4 +1858,234 @@ def test_die_mitgelesene_abfolge_haengt_an_den_tabellen() -> None:
     assert augen < fertig < daumen, (
         f"Die Abfolge steht in der Reihenfolge 👀 {augen}, Completed {fertig}, "
         f"👍 {daumen} — damit traegt sie den About-Text nicht."
+    )
+
+
+# ----------------------------------------------------------------------------
+# Der stumme Lauf auf #119 (17.12.2026)
+#
+# Der erste Lauf, der auf «Completed» stand und beide Bestaetigungen schuldig
+# blieb — Marker auf `null`, kein 👍. Pruefbar ist daran nicht, warum; pruefbar
+# ist, dass die Zahlen des Absatzes die der Tabellen sind.
+#
+# Dazu ein Satz, der bis heute ungehalten war: «zwischen zwei und X Sekunden»
+# im Absatz zu den zwei Formen. Er beschreibt Minimum und Maximum der
+# Merge-Tabelle, und beide sind mit #119 gewandert.
+# ----------------------------------------------------------------------------
+
+_SPANNEN_SATZ = re.compile(
+    r"In den anderen (?P<zahl>\w+) Fällen war der Kommentar zum Merge-Zeitpunkt "
+    r"noch gar nicht da — (?P<prs>#\d+(?:,? (?:und )?#\d+)*) fehlten ihm zwischen "
+    r"(?P<von>\w+) und (?P<bis>\w+) Sekunden\."
+)
+
+_STUMM = re.compile(
+    r"\*\*Und ein Lauf hat zum ersten Mal gar nichts gesagt: (?P<pr>#\d+)\.\*\* Am "
+    r"[\d.]+, gut eine Stunde nach (?P<vorher>#\d+), lief Codex auf demselben Weg — "
+    r"«ready» (?P<ready>\d\d:\d\d:\d\d), Merge (?P<merge>\d\d:\d\d:\d\d), "
+    r"Statuskommentar (?P<kommentar>\d\d:\d\d:\d\d), Urteil (?P<urteil>\d\d:\d\d:\d\d)"
+)
+
+_SPRUNG = re.compile(
+    r"\*\*Und die Spanne ist auf (?P<spanne>\d+) Sekunden gesprungen\.\*\* Merge "
+    r"(?P<merge>\d\d:\d\d:\d\d), Kommentar (?P<kommentar>\d\d:\d\d:\d\d): mehr als "
+    r"das Doppelte des bisherigen Höchstwerts von (?P<alt>\d+) s auf (?P<alt_pr>#\d+)"
+    r".*?Von «ready» bis zum Kommentar waren es (?P<ready_ab>\d+) Sekunden"
+)
+
+_DRAUSSEN = re.compile(
+    r"\*\*Die Laufzeit bleibt draussen\.\*\* (?P<sek>\d+) s, mitten im Gemessenen"
+)
+
+_ACHTZEHN = re.compile(r"\| die (?P<zahl>\d+) befundlosen Läufe \| ja, 2–3 s")
+
+_SIGNAL_SPALTE = "auf #119"
+
+
+def test_die_spanne_im_satz_ist_die_der_tabelle() -> None:
+    """«zwischen zwei und X Sekunden» gegen Minimum und Maximum der Tabelle.
+
+    Der Satz zaehlt ausserdem die Laeufe auf, deren Kommentar beim Merge noch
+    nicht da war — das sind alle ausser dem einen, der als andere Form
+    beschrieben ist. Fehlt dort eine PR, behauptet der Satz eine Spanne ueber
+    einer Menge, die er nicht nennt.
+    """
+    fund = _genau_einer(_SPANNEN_SATZ, "Der Satz zu den zwei Formen")
+    prs = re.findall(r"#\d+", fund["prs"])
+    von, bis = _spanne_merge_bis_kommentar()
+
+    assert _ZAHL_ZU_WORT[fund["zahl"]] == len(prs), (
+        f"Der Satz sagt «{fund['zahl']}» Fälle und zählt {len(prs)} PR auf."
+    )
+    assert _ZAHL_ZU_WORT[fund["von"]] == von, (
+        f"Kleinster Abstand der Tabelle: {von} s, der Satz sagt «{fund['von']}»."
+    )
+    assert _ZAHL_ZU_WORT[fund["bis"]] == bis, (
+        f"Grösster Abstand der Tabelle: {bis} s, der Satz sagt «{fund['bis']}»."
+    )
+
+    nachher = {
+        z["PR"] for z in _tabelle(_MERGE) if _sek(z["Kommentar erscheint"]) > _sek(z["Merge"])
+    }
+    assert set(prs) == nachher, (
+        f"Der Satz nennt {sorted(set(prs) - nachher)} zu viel und "
+        f"{sorted(nachher - set(prs))} zu wenig."
+    )
+
+
+def test_der_stumme_lauf_rechnet_sich_auf() -> None:
+    """Die vier Uhrzeiten des Absatzes gegen die Merge-Tabelle.
+
+    Steht dort eine andere Sekunde, behauptet der Absatz eine Spanne, die die
+    Tabelle nicht trägt — der Fehler, gegen den dieses Modul geschrieben ist.
+    """
+    fund = _genau_einer(_STUMM, "Der Absatz zum stummen Lauf")
+    zeile = [z for z in _tabelle(_MERGE) if z["PR"] == fund["pr"]]
+    assert zeile, f"{fund['pr']} fehlt in der Merge-Tabelle."
+
+    assert zeile[0]["Merge"] == fund["merge"], (
+        f"Tabelle: Merge {zeile[0]['Merge']}, Absatz: {fund['merge']}."
+    )
+    assert zeile[0]["Kommentar erscheint"] == fund["kommentar"], (
+        f"Tabelle: Kommentar {zeile[0]['Kommentar erscheint']}, Absatz: {fund['kommentar']}."
+    )
+    assert zeile[0]["Urteil steht"] == fund["urteil"], (
+        f"Tabelle: Urteil {zeile[0]['Urteil steht']}, Absatz: {fund['urteil']}."
+    )
+    assert _sek(fund["ready"]) < _sek(fund["merge"]), (
+        "Der Merge liegt nicht nach «ready» — dann ist der Ablauf ein anderer."
+    )
+
+
+def test_der_sprung_ist_wirklich_der_hoechstwert() -> None:
+    """Die 35 s gegen die Tabelle, und der alte Höchstwert gegen den Rest.
+
+    Zwei Behauptungen: dass der neue Abstand der grösste der Tabelle ist, und
+    dass der genannte alte der grösste aller anderen Zeilen war. Faellt eine
+    davon, ist der Lauf kein Eintragungsgrund.
+    """
+    sprung = _genau_einer(_SPRUNG, "Der Satz zum Sprung der Spanne")
+    stumm = _genau_einer(_STUMM, "Der Absatz zum stummen Lauf")
+    abstaende = {
+        z["PR"]: _sek(z["Kommentar erscheint"]) - _sek(z["Merge"])
+        for z in _tabelle(_MERGE)
+        if _sek(z["Kommentar erscheint"]) > _sek(z["Merge"])
+    }
+
+    assert abstaende[stumm["pr"]] == int(sprung["spanne"]), (
+        f"{stumm['pr']} hat {abstaende[stumm['pr']]} s, der Satz sagt {sprung['spanne']} s."
+    )
+    assert abstaende[stumm["pr"]] == max(abstaende.values()), (
+        f"{stumm['pr']} ist mit {abstaende[stumm['pr']]} s nicht der grösste Abstand der Tabelle."
+    )
+
+    ohne = {pr: s for pr, s in abstaende.items() if pr != stumm["pr"]}
+    vorher = max(ohne, key=lambda pr: ohne[pr])
+    assert vorher == sprung["alt_pr"] and ohne[vorher] == int(sprung["alt"]), (
+        f"Grösster Abstand davor: {vorher} mit {ohne[vorher]} s, der Satz nennt "
+        f"{sprung['alt_pr']} mit {sprung['alt']} s."
+    )
+    assert int(sprung["spanne"]) > 2 * int(sprung["alt"]), (
+        f"{sprung['spanne']} s sind nicht mehr als das Doppelte von {sprung['alt']} s."
+    )
+    assert _sek(sprung["kommentar"]) - _sek(stumm["ready"]) == int(sprung["ready_ab"]), (
+        f"Von «ready» bis Kommentar sind es "
+        f"{_sek(sprung['kommentar']) - _sek(stumm['ready'])} s, der Satz sagt "
+        f"{sprung['ready_ab']} s."
+    )
+
+
+def test_die_laufzeit_des_stummen_laufs_bleibt_draussen() -> None:
+    """Die Begruendung dafuer, die Laufzeit nicht einzutragen.
+
+    Sie muss die Differenz der beiden Uhrzeiten sein, sie muss zwischen dem
+    kleinsten und dem groessten Wert der Laufzeit-Tabelle liegen, und der Lauf
+    darf dort nicht stehen. Liegt sie ausserhalb, waere «mitten im Gemessenen»
+    falsch — und dann gehoerte die Zeile hinein.
+    """
+    fund = _genau_einer(_DRAUSSEN, "Der Satz zur draussen bleibenden Laufzeit")
+    stumm = _genau_einer(_STUMM, "Der Absatz zum stummen Lauf")
+    dauern = [_dauer_sek(z["Dauer"]) for z in _tabelle(_LAUFZEIT)]
+
+    gerechnet = _sek(stumm["urteil"]) - _sek(stumm["kommentar"])
+    assert gerechnet == int(fund["sek"]), (
+        f"{stumm['kommentar']} bis {stumm['urteil']} sind {gerechnet} s, der "
+        f"Satz sagt {fund['sek']} s."
+    )
+    assert min(dauern) < gerechnet < max(dauern), (
+        f"{gerechnet} s liegen nicht zwischen {min(dauern)} s und {max(dauern)} s "
+        "— dann ist «mitten im Gemessenen» falsch."
+    )
+    assert stumm["pr"] not in {z["PR"] for z in _tabelle(_LAUFZEIT)}, (
+        f"{stumm['pr']} steht in der Laufzeit-Tabelle, obwohl der Absatz sagt, "
+        "die Laufzeit bleibe draussen."
+    )
+
+
+def test_die_zwei_stummen_signale_haengen_an_der_daumen_tabelle() -> None:
+    """Die Signal-Tabelle gegen die Zahl aus dem Absatz zum 👍.
+
+    Der Kopf der neuen Tabelle wird aus jener Zahl gebaut: Gehen die beiden
+    auseinander, ist die Tabelle gar nicht zu finden, und der Test sagt es.
+    Gehalten wird ausserdem, welche zwei Signale als stumm gelten — stünde dort
+    «Completed» oder `get_reviews`, widerspraeche der Absatz sich selbst.
+
+    `praefix` nimmt hier ein Tupel: Die erste Spalte traegt vier verschiedene
+    Beschriftungen und nicht wie sonst eine PR-Raute.
+    """
+    achtzehn = _genau_einer(_ACHTZEHN, "Die Zeile zu den befundlosen Läufen")
+    kopf = ("Signal", f"bei den {achtzehn['zahl']} gemessenen sauberen Läufen", _SIGNAL_SPALTE)
+    zeilen = _tabelle(kopf, praefix=("Marker", "👍", "Statustabelle", "`get_reviews`"))
+
+    assert len(zeilen) == 4, f"Die Signal-Tabelle führt {len(zeilen)} Zeilen statt vier."
+    stumm = [z["Signal"] for z in zeilen if z[_SIGNAL_SPALTE].startswith("**")]
+    assert len(stumm) == 2, f"Hervorgehoben sind {len(stumm)} Signale statt zwei: {stumm}"
+    assert any("has_any_findings" in s for s in stumm), (
+        f"Der Marker steht nicht unter den stummen Signalen: {stumm}"
+    )
+    assert any("👍" in s for s in stumm), f"Das 👍 steht nicht unter den stummen Signalen: {stumm}"
+    gleich = [z["Signal"] for z in zeilen if z[_SIGNAL_SPALTE] == z[kopf[1]]]
+    assert len(gleich) == 2, f"Unverändert sind {len(gleich)} Signale statt zwei: {gleich}"
+
+
+_ANDERE = re.compile(
+    r"Für die anderen (?P<zahl>\w+) ist \*\*nicht\*\* bekannt, ob es etwas zu "
+    r"finden gab; (?P<befundlos>\w+) blieben befundlos, und (?P<stumm>#\d+) hat es "
+    r"nicht gesagt"
+)
+
+_MIT_BEFUND = re.compile(
+    r"Befunde gab es bisher auf (?P<prs>#\d+(?:,? (?:und )?#\d+)*), und beide kamen "
+    r"nach dem Merge\."
+)
+
+
+def test_die_unbekannten_gehen_gegen_die_merge_tabelle_auf() -> None:
+    """«Für die anderen zwölf» gegen Tabelle minus die Läufe mit Befund.
+
+    Zwei Zahlen in einem Satz, beide lebend: wie viele Läufe nichts darüber
+    sagen, ob es etwas zu finden gab, und wie viele davon es wenigstens
+    ausdrücklich verneint haben. Mit #119 fallen die beiden erstmals
+    auseinander — bleibt der Satz stehen, behauptet er eine Bestätigung, die
+    dieser Lauf nicht gegeben hat.
+    """
+    fund = _genau_einer(_ANDERE, "Der Satz zu den Läufen ohne Auskunft")
+    befund = _genau_einer(_MIT_BEFUND, "Der Satz zu den Läufen mit Befund")
+    stumm = _genau_einer(_STUMM, "Der Absatz zum stummen Lauf")
+    mit_befund = re.findall(r"#\d+", befund["prs"])
+
+    assert len(mit_befund) == 2, f"Der Satz nennt {len(mit_befund)} Läufe mit Befund: {mit_befund}"
+    offen = len(_tabelle(_MERGE)) - len(mit_befund)
+    assert _ZAHL_ZU_WORT[fund["zahl"]] == offen, (
+        f"Die Merge-Tabelle führt {len(_tabelle(_MERGE))} Zeilen, davon "
+        f"{len(mit_befund)} mit Befund — bleiben {offen}, der Satz sagt "
+        f"«{fund['zahl']}»."
+    )
+    assert _ZAHL_ZU_WORT[fund["befundlos"]] == offen - 1, (
+        f"Von {offen} Läufen ohne Auskunft hat einer nichts gesagt, bleiben "
+        f"{offen - 1} befundlose; der Satz sagt «{fund['befundlos']}»."
+    )
+    assert fund["stumm"] == stumm["pr"], (
+        f"Der Satz nennt {fund['stumm']} als den stummen Lauf, der Absatz am Ende "
+        f"handelt von {stumm['pr']}."
     )
