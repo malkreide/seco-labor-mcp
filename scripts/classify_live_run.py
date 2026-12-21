@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Was hat der geplante Live-Lauf festgestellt — clear, finding oder unknown?
+"""Was hat der geplante Live-Lauf festgestellt?
 
 WARUM DAS EIN SKRIPT IST UND KEIN YAML-BLOCK
 --------------------------------------------
 `if: failure()` kennt zwei Antworten: rot und nicht rot. Ein Live-Lauf hat
-drei, und die dritte ist die, die zaehlt:
+vier, und die beiden letzten sind die, die zaehlen:
 
-  clear    Die Suite ist gelaufen und war gruen.
-  finding  Die Suite ist gelaufen und etwas ist gefallen.
-  unknown  Die Suite ist NICHT gelaufen — und niemand weiss, ob der Vertrag
-           mit der Quelle noch haelt.
+  clear       Die Suite ist gelaufen und war gruen.
+  finding     Die Suite ist gelaufen und etwas ist gefallen.
+  quelle-aus  Die Suite ist gelaufen, aber mindestens ein Test hat seine
+              Quelle nicht erreicht und sich selbst uebersprungen.
+  unknown     Die Suite ist NICHT gelaufen — und niemand weiss, ob der Vertrag
+              mit der Quelle noch haelt.
 
 Ein gescheitertes `pip install`, ein Timeout, eine umbenannte Marke: alles
 `unknown`, alles sieht unter `if: failure()` aus wie ein gebrochener Vertrag.
@@ -57,6 +59,30 @@ buchten einen `httpx.ReadTimeout` von opendata.swiss weiter als `finding` —
 viermal, jedes Mal in einem Issue gemeldet und in der Nacht darauf gruen. Sie
 setzen die Marke jetzt ebenfalls (`_ohne_antwort_kein_befund`).
 
+WARUM `quelle-aus` EINEN EIGENEN NAMEN HAT
+------------------------------------------
+Bis zum 21.12.2026 hiess dieser Fall `unknown`, und der Workflow faerbte jedes
+`unknown` rot. Gemessen am Lauf 50783257480 desselben Tages (10:44 UTC):
+
+    16 passed, 11 skipped, 437 deselected      state=unknown
+
+Kein einziger Fehlschlag. Rot war der Job allein, weil unfallstatistik.ch vom
+Runner aus nicht antwortete und sich elf UVG-Tests planmaessig mit der Marke
+uebersprangen. Der Reporter hat also richtig eingeordnet — und die Farbe des
+Laufs behauptete das Gegenteil.
+
+Das ist dieselbe Verpackung wie die, vor der diese Datei warnt, nur in die
+andere Richtung: Dort wird eine Stoerung als Befund ausgegeben, hier ein
+planmaessiger Skip als Fehlschlag. Wer eine Liste roter Laeufe durchsieht,
+zaehlt ihn mit, und beim naechsten echten Befund sieht er nicht mehr hin.
+
+`unknown` bleibt rot, und zwar genau deshalb, weil es die vier Faelle
+zusammenfasst, in denen gar nichts gelaufen ist: kein Report, unlesbarer
+Report, null Tests eingesammelt, alle Tests uebersprungen. Die stumme Quelle
+gehoert nicht dazu — dort ist die Suite gelaufen, und was sie erreicht hat, war
+gruen. Beides unter einem Namen zu fuehren hiesse, sie auch unter einer Farbe
+zu fuehren, und eine der beiden Farben waere falsch.
+
 DIE QUELLE IST DAS JUNIT-XML, NICHT DER EXIT-CODE
 -------------------------------------------------
 Der Exit-Code von pytest sagt 0 fuer «alles gruen» und fuer «alles
@@ -83,6 +109,14 @@ from pathlib import Path
 CLEAR = "clear"
 FINDING = "finding"
 UNKNOWN = "unknown"
+#: Die Suite lief, aber eine Quelle schwieg. Eigener Name, weil dieser Fall als
+#: einziger nichts feststellt und trotzdem gruen gehoert — siehe Kopf.
+QUELLE_AUS = "quelle-aus"
+
+#: Welche Zustaende den Job rot faerben. Steht hier und nicht im Workflow,
+#: damit ein Test sie halten kann; `tests/test_classify_live_run.py` prueft,
+#: dass die Bedingung in `live.yml` dieselbe Menge beschreibt.
+ROTE_ZUSTAENDE = frozenset({FINDING, UNKNOWN})
 
 # Praefix, mit dem ein Live-Test sich selbst ueberspringt, wenn die Quelle nicht
 # geantwortet hat. `tests/test_live.py` importiert die Marke von hier — eine
@@ -182,12 +216,13 @@ def classify(report: Path, pytest_exit: int | None = None) -> tuple[str, str]:
 
     # Vor dem allgemeinen Uebersprungen-Zweig, weil diese Auskunft die genauere
     # ist: «alle uebersprungen» raet auf ein fehlendes Secret, hier steht die
-    # Ursache fest. Beide enden auf `unknown`, aber der Grund geht ins Log und
-    # in den Issue-Kommentar.
+    # Ursache fest. Seit dem 21.12.2026 trennt sie auch die Farbe des Laufs —
+    # `quelle-aus` ist gruen, `unknown` rot. Kein Issue oeffnet oder schliesst
+    # sich in beiden Faellen.
     stumm = _quelle_aus(suites)
     if stumm:
         return (
-            UNKNOWN,
+            QUELLE_AUS,
             f"{stumm} von {tests} Test(s) haben ihre Quelle nicht erreicht — "
             "ueber den Vertrag mit der Quelle ist damit nichts festgestellt, "
             "weder im Guten noch im Schlechten",

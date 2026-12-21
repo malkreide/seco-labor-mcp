@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests fuer scripts/classify_live_run.py — die drei Antworten eines Live-Laufs.
+"""Tests fuer scripts/classify_live_run.py — die vier Antworten eines Live-Laufs.
 
 Die Einordnung entscheidet, ob ein Issue aufgeht oder zugeht. Genau deshalb
 steht sie in einem Skript und nicht in einem `run:`-Block: So kann jemand sie
@@ -111,7 +111,7 @@ class ClassifyTest(unittest.TestCase):
         state, reason = self._state(
             suite_mit_skips(tests=20, gruende=[f"{clr.QUELLE_AUS_MARKE} ConnectError"] * 10)
         )
-        self.assertEqual(state, clr.UNKNOWN)
+        self.assertEqual(state, clr.QUELLE_AUS)
         self.assertIn("10 von 20", reason)
         self.assertIn("nicht erreicht", reason)
 
@@ -180,6 +180,98 @@ class ClassifyTest(unittest.TestCase):
         xml = '<testsuite tests="2" failures="0" errors="0" skipped="0"/>'
         state, _ = self._state(xml)
         self.assertEqual(state, clr.CLEAR)
+
+
+class RoteZustaendeTest(unittest.TestCase):
+    """Welcher Zustand den Job rot faerbt — und dass `live.yml` dasselbe sagt.
+
+    Bis zum 21.12.2026 war jedes `unknown` rot, und `quelle-aus` hiess noch so.
+    Lauf 50783257480 jenes Tages stand damit rot bei «16 passed, 11 skipped»
+    und null Fehlschlaegen: ein planmaessiger Skip, ausgegeben als Fehlschlag.
+
+    Die Menge steht in `classify_live_run.ROTE_ZUSTAENDE`, die Bedingung in
+    `live.yml`. Zwei Stellen, eine Aussage — also gehoert geprueft, dass sie
+    sich nicht auseinanderbewegen. Genau das ist hier schon zweimal passiert
+    (die zweite ruff-Version im Workflow, die dritte Kopie der CKAN-Basis).
+    """
+
+    #: Alle Zustaende, die `classify` zurueckgeben kann.
+    ALLE = frozenset({clr.CLEAR, clr.FINDING, clr.QUELLE_AUS, clr.UNKNOWN})
+
+    def test_die_stumme_quelle_faerbt_den_lauf_nicht_mehr_rot(self):
+        self.assertNotIn(clr.QUELLE_AUS, clr.ROTE_ZUSTAENDE)
+
+    def test_ein_lauf_der_gar_nicht_lief_bleibt_rot(self):
+        """Die Gegenrichtung, und sie ist die wichtigere.
+
+        `unknown` fasst die vier Faelle zusammen, in denen nichts gelaufen ist:
+        kein Report, unlesbarer Report, null Tests, alle uebersprungen. Waere
+        auch das gruen, waere der Grund weg, aus dem dieses Skript existiert.
+        """
+        self.assertIn(clr.UNKNOWN, clr.ROTE_ZUSTAENDE)
+        self.assertIn(clr.FINDING, clr.ROTE_ZUSTAENDE)
+        self.assertNotIn(clr.CLEAR, clr.ROTE_ZUSTAENDE)
+
+    def test_jeder_zustand_ist_in_der_einen_oder_anderen_haelfte(self):
+        """Kontrolle: Ein neuer Zustand faellt hier auf, nicht erst im Lauf."""
+        self.assertEqual(self.ALLE - clr.ROTE_ZUSTAENDE, {clr.CLEAR, clr.QUELLE_AUS})
+
+    def test_der_workflow_nimmt_genau_diese_zustaende_aus(self):
+        """`live.yml` darf nicht etwas anderes gruen stellen als dieses Skript.
+
+        Gelesen wird die `if`-Bedingung des Schrittes, der den Job rot macht.
+        Sie ist eine Kette von `!=`-Vergleichen; was sie vergleicht, sind die
+        gruenen Zustaende. Die Form wird mitgeprueft — eine Bedingung, die
+        anders gebaut ist (ein `==`, ein `||`), laesst diesen Test fallen,
+        statt ihn an einem Muster vorbeilaufen zu lassen, das nichts trifft.
+        """
+        import re
+
+        yml = (
+            Path(__file__).resolve().parents[1] / ".github" / "workflows" / "live.yml"
+        ).read_text(encoding="utf-8")
+
+        schritte = re.findall(r"- name: Ergebnis durchreichen\n\s+if: >-\n((?:\s+.*\n)+?)\s+#", yml)
+        self.assertEqual(len(schritte), 1, f"Schritt nicht eindeutig gefunden: {schritte!r}")
+
+        bedingung = " ".join(schritte[0].split())
+        vergleiche = re.findall(r"steps\.verdict\.outputs\.state != '([a-z-]+)'", bedingung)
+        self.assertTrue(vergleiche, f"keine Vergleiche in {bedingung!r} gefunden")
+
+        # Die Bedingung besteht AUS diesen Vergleichen und sonst nichts.
+        nachgebaut = " && ".join(f"steps.verdict.outputs.state != '{z}'" for z in vergleiche)
+        self.assertEqual(
+            bedingung, nachgebaut, "die Bedingung hat eine Form, die hier niemand geprueft hat"
+        )
+
+        self.assertEqual(
+            set(vergleiche),
+            self.ALLE - clr.ROTE_ZUSTAENDE,
+            "live.yml stellt andere Zustaende gruen als ROTE_ZUSTAENDE sagt",
+        )
+
+    def test_der_issue_schritt_behandelt_beide_stummen_zustaende(self):
+        """Ohne diesen Zweig schloesse ein stummer Lauf ein offenes Issue.
+
+        Der Issue-Schritt unterscheidet nicht nach Farbe, sondern danach, ob
+        etwas festgestellt wurde. `quelle-aus` stellt nichts fest — faellt es
+        aus dieser Bedingung, laeuft es in den `clear`-Zweig am Ende und macht
+        ein offenes Issue zu, mit einem Vergleich, den es nie gab.
+        """
+        yml = (
+            Path(__file__).resolve().parents[1] / ".github" / "workflows" / "live.yml"
+        ).read_text(encoding="utf-8")
+        for zustand in (clr.UNKNOWN, clr.QUELLE_AUS):
+            with self.subTest(zustand=zustand):
+                # `assertTrue` statt `assertIn`: Letzteres haengt bei einem
+                # Fehlschlag die ganze Datei an die Meldung, und die ist hier
+                # 200 Zeilen lang. Gesucht ist der Name, nicht der Heuhaufen.
+                self.assertTrue(
+                    f"state === '{zustand}'" in yml,
+                    f"der Issue-Schritt in live.yml prueft '{zustand}' nicht mehr — "
+                    "dann laeuft dieser Zustand in den clear-Zweig und macht ein "
+                    "offenes Issue zu",
+                )
 
 
 class MissingReportTest(unittest.TestCase):

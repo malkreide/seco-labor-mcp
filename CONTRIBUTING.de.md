@@ -50,12 +50,21 @@ workflow*. Siehe [`.github/workflows/live.yml`](.github/workflows/live.yml).
 
 **Wer es sieht:** Ein roter Lauf mit `finding` öffnet ein Issue mit dem Label `upstream` und dem Titel «Live-Tests rot: <betroffene Quelle> (<Datum>)» — die Quelle ergibt sich aus der Klasse der gefallenen Tests (`TestLiveUvg` → unfallstatistik.ch, `TestLiveAPI` → Arbeitsmarktdaten von opendata.swiss, BFS und Kantonen). Ein zweiter roter Lauf erkennt das offene Issue am stabilen Anfang «Live-Tests rot» und hängt sich an denselben Thread, statt ein zweites aufzumachen. Wird die Suite wieder grün, schliesst sich das Issue selbst.
 
-**Drei Antworten, nicht zwei.** `scripts/classify_live_run.py` liest das JUnit-XML statt des
+**Vier Antworten, nicht zwei.** `scripts/classify_live_run.py` liest das JUnit-XML statt des
 Exit-Codes und unterscheidet: `clear` (gelaufen, grün), `finding` (gelaufen,
-etwas gefallen) und `unknown` (nicht gelaufen — Installation gescheitert, null
-Tests eingesammelt, alle übersprungen, oder eine Quelle hat nicht geantwortet).
-Ein `unknown` schliesst nie ein Issue: Zuzumachen hiesse zu behaupten, der
-Vergleich sei gelaufen.
+etwas gefallen), `quelle-aus` (gelaufen, aber mindestens ein Test hat seine
+Quelle nicht erreicht und sich selbst übersprungen) und `unknown` (gar nicht
+gelaufen — Installation gescheitert, null Tests eingesammelt, alle
+übersprungen, kein Report). Keines von beiden Letzteren schliesst je ein Issue:
+Zuzumachen hiesse zu behaupten, der Vergleich sei gelaufen.
+
+**Rot wird der Job bei `finding` und `unknown`, nicht bei `quelle-aus`.** Bis
+zum 21.12.2026 war auch der stumme Upstream rot; der Lauf jenes Tages um 10:44
+UTC stand damit rot bei «16 passed, 11 skipped» und null Fehlschlägen, weil
+unfallstatistik.ch vom Runner aus nicht antwortete. Wer eine Liste roter Läufe
+durchsieht, zählt so einen mit — und sieht beim nächsten echten Befund nicht
+mehr hin. `unknown` bleibt rot: Dort ist nichts gelaufen, und das gehört
+gesehen.
 
 **Ein roter Live-Lauf heisst nicht zwingend «unser Fehler».** Er heisst: Der
 Vertrag mit der Quelle hat sich geändert, oder die Quelle ist gerade aus. Beides

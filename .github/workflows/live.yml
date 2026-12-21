@@ -109,11 +109,16 @@ jobs:
               (i) => !i.pull_request && i.title.startsWith(PREFIX)
             );
 
-            if (state === 'unknown') {
+            if (state === 'unknown' || state === 'quelle-aus') {
               // Weder oeffnen noch schliessen. Der Lauf hat nichts ueber den
               // Vertrag mit der Quelle festgestellt, und ein Issue, das auf so
               // einen Lauf hin zugeht, behauptet einen Vergleich, den es nicht
-              // gab. Sichtbar wird es ueber den roten Job.
+              // gab.
+              //
+              // Die beiden Zustaende sind hier gleich und unten verschieden:
+              // `unknown` faerbt den Job rot, `quelle-aus` nicht. Am Issue
+              // aendert das nichts — ein stummer Upstream ist kein Befund, und
+              // ein gruener Lauf ohne erreichte Quelle ist kein Freispruch.
               core.warning(`Live-Suite nicht ausgewertet: ${reason}. Am Issue wurde nichts geaendert.`);
               return;
             }
@@ -180,11 +185,25 @@ jobs:
               });
             }
 
-      # Erst hier wird der Job rot. `clear` ist gruen; `finding` und `unknown`
-      # sind beide rot, aber nur `finding` hat oben ein Issue erzeugt — der
-      # Unterschied steht im Log, nicht im Exit-Code.
+      # Erst hier wird der Job rot. `finding` und `unknown` sind rot, aber nur
+      # `finding` hat oben ein Issue erzeugt — der Unterschied steht im Log,
+      # nicht im Exit-Code. `clear` und `quelle-aus` sind gruen.
+      #
+      # `quelle-aus` war bis zum 21.12.2026 rot, und das war eine Verpackung:
+      # Lauf 50783257480 jenes Tages (10:44 UTC) stand rot mit
+      # «16 passed, 11 skipped, 437 deselected» — kein einziger Fehlschlag, nur
+      # unfallstatistik.ch vom Runner aus stumm. Wer eine Liste roter Laeufe
+      # durchsieht, zaehlt so einen mit und sieht beim naechsten echten Befund
+      # nicht mehr hin.
+      #
+      # Die Bedingung zaehlt die gruenen Zustaende auf und nicht die roten: Ein
+      # kuenftiger fuenfter Zustand ist damit rot, bis jemand ihn bewusst
+      # freigibt. Andersherum waere er still gruen — also genau die Lage, aus
+      # der `classify_live_run.py` ueberhaupt entstanden ist.
       - name: Ergebnis durchreichen
-        if: steps.verdict.outputs.state != 'clear'
+        if: >-
+          steps.verdict.outputs.state != 'clear' &&
+          steps.verdict.outputs.state != 'quelle-aus'
         # Ueber `env`, nicht ueber `${{ }}`: Der Grund kann eine Parser-Meldung
         # ueber eine fremde Datei enthalten, und `${{ }}` setzt ihn vor dem Start
         # woertlich in die Shell ein — ein `$(...)` oder ein Anfuehrungszeichen
