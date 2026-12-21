@@ -410,6 +410,75 @@ hier aus wurde damals nur mit curl gefragt; die Verallgemeinerung «jede
 Anfrage» war schon an jenem Tag nicht belegt, falsch ist sie nachweislich erst
 für den 21.12.
 
+**Die Basis zeigt seit dem 21.12.2026 auf den CKAN-Host, und die Umstellung
+kostet nichts.** Gemessen mit den Kopfzeilen des Servers und
+`follow_redirects=False`, über beide Hosts, beide Aktionen und alle gepinnten
+Kennungen — 22 Abfragen, davon 20 mit JSON als ausgegebene Positivkontrolle:
+
+| | Apex | `ckan.opendata.swiss` |
+|---|---|---|
+| lebende Datensätze (FR, TG, ZG) | 200, JSON, keine Umleitung | 200, JSON, keine Umleitung |
+| der zurückgezogene Zürcher | 200, `text/html` | 403 bzw. 404, JSON mit Begründung |
+
+Die Inhalte sind deckungsgleich: 540 Schlüsselpfade bei FR, 561 bei TG, 286 bei
+ZG, keine einzige Abweichung, dieselben Ressourcen-URLs. Dass die beiden
+Antworten trotzdem verschieden lang sind, ist allein die Formatierung — der
+Apex gibt das JSON ohne Leerzeichen aus, dieser Host mit. Und beide Hosts
+nennen im Feld `help` ihrer eigenen Antworten `ckan.opendata.swiss` als Basis
+(vier von vier Abfragen, ausgegeben).
+
+**Der eigentliche Fund ist aber nicht die Absage, sondern die Kopplung.** Dass
+der Apex überhaupt antwortete, hing am `Accept` dieses Servers; ohne es kommt
+ein 302, und `follow_redirects` steht in `_HTTP_KWARGS` aus gutem Grund
+(SEC-004) auf `False`, `_get_with_retry` ruft `raise_for_status()`. Wer also an
+der Accept-Zeile etwas ändert — ein Format ergänzen, die Reihenfolge
+sortieren —, verliert **jede** CKAN-Abfrage dieses Servers, und zwar als
+`HTTPStatusError` ohne erkennbaren Grund. Zwei Einstellungen, jede für sich
+richtig, die zusammen eine dritte Stelle tragen, von der keine der beiden
+etwas weiss.
+
+**Ein Offline-Test kann das nicht sehen, und zwar grundsätzlich.** Die
+respx-Routen der Suite leiten ihre URL aus `CKAN_BASE` ab. Zeigt die Konstante
+woanders hin, wandern die Routen mit, und die Suite ist grün — sie prüft nicht
+die Basis, sie *setzt* sie. Dieselbe Klasse wie die Fake-Uhr, die nur beim
+Schlafen vorrückt: Das Prüfmittel teilt die Annahme, die zu widerlegen wäre.
+Deshalb hängt die Zusicherung an einem Live-Test
+(`test_die_basis_antwortet_direkt`), der die gepinnte Basis nach einer Antwort
+**ohne** Umleitung fragt, und nicht an einem Offline-Gate; was offline prüfbar
+ist, steht in `tests/test_ckan_basis.py` und ist nur die *eine* Stelle.
+
+**Und der Beleg lag seit vier Monaten im eigenen Nachweis.** `holen()` in
+`scripts/record_fixtures.py` schickt kein `Accept`, folgt Umleitungen und
+schreibt `str(resp.url)` in den Nachweis — also die URL, die geantwortet hat,
+und nicht die, nach der gefragt wurde. Seit dem 15.8.2026 steht in
+`tests/fixtures/PROVENANCE.md` deshalb bei jeder CKAN-Aufzeichnung
+`https://ckan.opendata.swiss/api/3/action/...`, während die Konstante daneben
+`opendata.swiss` sagte. Die Aufzeichnungen kamen vom Host, mit dem der Server
+nie sprach.
+
+Zwei Handgriffe daraus:
+
+- **Die Antwort-URL aufschreiben, nicht die Frage-URL.** Dass dieser
+  Unterschied vier Monate lang sichtbar war, ist kein Zufall, sondern das
+  Einzige, was hier funktioniert hat: Ein Nachweis, der `resp.url` festhält,
+  zeichnet eine Umleitung auf, ohne dass jemand nach ihr gesucht hat. Gelesen
+  wurde er trotzdem nicht — ein Nachweis ist nur so gut wie die Gelegenheit,
+  bei der jemand hineinsieht.
+- **Eine Konstante, die an drei Stellen steht, hat eine tote Kopie.** Hier
+  standen `opendata.swiss/api/3/action` zweimal in `sources.py` und einmal im
+  Server, und der Wert in `sources.py` wurde von niemandem gelesen. Wer die
+  tote Kopie ändert, misst nichts; wer sie prüft, bestätigt nichts. Jetzt ist
+  es eine Stelle, und `test_der_erkenner_findet_die_eine_erlaubte_stelle` gibt
+  aus, dass der Erkenner sie überhaupt findet.
+
+Was **nicht** gemessen ist: was der Apex im August auf dem Accept-Pfad des
+Servers tat. Der Nachweis belegt die Umleitung für den Recorder, der kein
+`Accept` schickt; dass der Apex damals schon direkt antwortete, wenn man eines
+mitschickte, ist plausibel und unbelegt. Ebenso offen bleibt, ob
+`ckan.opendata.swiss` der zugesagte Pfad ist oder bloss der, der heute
+antwortet — das `help`-Feld ist ein Indiz aus der Antwort und keine Zusage des
+Portals.
+
 **Dieselbe Falle bei einer Konfigurationsoption: die Vorgabe lesen, bevor man
 einen Schlüssel für wirkungslos hält.** Am 29.8.2026 fielen die
 `labels:`-Zeilen aus den `dependabot.yml` des Portfolios, begründet mit

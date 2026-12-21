@@ -46,7 +46,9 @@ from seco_labor_mcp import kantone, sources
 
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 
-CKAN_BASE = "https://opendata.swiss/api/3/action"
+# Dieselbe Basis wie der Server, aus derselben Stelle: Eine Aufzeichnung von
+# einem anderen Host als dem abgefragten belegt nicht, was der Server sieht.
+CKAN_BASE = sources.CKAN_BASE
 UVG_BASE = "https://www.unfallstatistik.ch"
 
 USER_AGENT = "seco-labor-mcp-recorder (Swiss Public Data MCP Portfolio)"

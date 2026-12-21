@@ -43,6 +43,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Geändert
 
+- **Die CKAN-Abfragen gehen direkt an `ckan.opendata.swiss` — der Apex
+  verpackt eine Absage der Quelle als Erfolg.** Für den zurückgezogenen
+  Zürcher Datensatz antwortete `https://opendata.swiss/api/3/action` mit
+  **HTTP 200** und einer HTML-Fehlerseite; in diesem Server kam das als
+  `JSONDecodeError` an und sah nach einem eigenen Fehler aus. Zehn Tage rote
+  Live-Suite gingen darauf. Derselbe Aufruf an den CKAN-Host liefert die
+  ehrliche Antwort: **403** für die Kennung, **404** für den Slug, beides als
+  JSON mit Begründung.
+
+  Dass der Umweg bisher überhaupt trug, hing an einer eigenen Kopfzeile: Ohne
+  `Accept` antwortet der Apex mit **302** auf genau diesen Host, und
+  `follow_redirects` steht aus Sicherheitsgründen (SEC-004) auf `False` — die
+  Umleitung wäre ein Fehlschlag gewesen. Der Server hätte also jede
+  CKAN-Abfrage verloren, sobald jemand am `Accept` etwas ändert, ohne dass ein
+  Offline-Test das hätte zeigen können.
+
+  Gemessen am 21.12.2026 über beide Hosts, beide Aktionen und alle gepinnten
+  Kennungen (22 Abfragen, 20 mit JSON als Positivkontrolle): Jeder lebende
+  Datensatz antwortet auf **beiden** Hosts mit 200 und JSON, und die Inhalte
+  sind deckungsgleich — 540 Schlüsselpfade bei FR, 561 bei TG, 286 bei ZG,
+  keine einzige Abweichung, dieselben Ressourcen-URLs. Der Längenunterschied
+  ist allein die Formatierung: Der Apex gibt das JSON ohne Leerzeichen aus.
+  Für Nutzende ändert sich damit nichts an den Daten, nur an dem, was bei
+  einer Absage ankommt.
+
+  Die Basis steht neu an **einer** Stelle (`sources.CKAN_BASE`); vorher stand
+  sie zweimal in `sources.py` und einmal im Server, und der Wert in
+  `sources.py` wurde von niemandem gelesen. `tests/test_ckan_basis.py` hält
+  das fest, samt der Positivkontrolle, dass der Erkenner die eine erlaubte
+  Stelle auch wirklich findet. Dass der Host ohne Umleitung antwortet,
+  bewacht `test_die_basis_antwortet_direkt` im Live-Lauf.
+
 - **Ein Aussetzer von opendata.swiss ist kein Befund mehr — und meist gar
   kein Fehler.** Die Abrufe an der CKAN-API (`package_show`,
   `package_search`) machten genau einen Versuch, während die Dateien daneben

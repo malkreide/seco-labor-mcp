@@ -114,7 +114,9 @@ mcp = FastMCP(
 # Constants
 # ---------------------------------------------------------------------------
 
-CKAN_BASE = "https://opendata.swiss/api/3/action"
+#: Weitergereicht aus `sources`, wo die Messung dazu steht. Der Name bleibt
+#: hier, weil die Tests ihre respx-Routen daran haengen.
+CKAN_BASE = sources.CKAN_BASE
 
 # Grenze für EINEN Versuch an der CKAN-API, nicht für den ganzen Abruf. Ohne
 # sie hängt ein Versuch bis HTTP_TIMEOUT und verbraucht dabei das ganze Budget

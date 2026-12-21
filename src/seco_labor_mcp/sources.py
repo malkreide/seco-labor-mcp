@@ -46,7 +46,31 @@ import io
 from dataclasses import dataclass
 from typing import Any
 
-CKAN_BASE = "https://opendata.swiss/api/3/action"
+#: Die Basis der CKAN-API, fuer den Server und den Recorder — **eine**
+#: Stelle. Bis zum 2026-12-21 stand sie zweimal hier und einmal im Server, und
+#: der Wert hier wurde von niemandem gelesen: drei Kopien, eine davon tot.
+#:
+#: Es ist der CKAN-Host und nicht ``opendata.swiss``, und zwar aus einer
+#: Messung. Der Apex verpackt eine Absage der Quelle als Erfolg: Fuer den am
+#: 2026-12-21 zurueckgezogenen Zuercher Datensatz antwortet er mit **HTTP 200**
+#: und einer HTML-Fehlerseite, waehrend derselbe Aufruf hier **403** bzw. die
+#: 404 des Slugs liefert — also das, was die Quelle wirklich sagt. Zehn Tage
+#: rote Live-Suite gingen darauf, dass die Absage als ``JSONDecodeError``
+#: ankam und nach einem Fehler dieses Servers aussah.
+#:
+#: Dass der Umweg bisher ueberhaupt trug, haengt an einer eigenen Kopfzeile:
+#: Ohne ``Accept`` antwortet der Apex mit **302** auf genau diesen Host, und
+#: ``follow_redirects`` steht in ``_HTTP_KWARGS`` aus gutem Grund (SEC-004) auf
+#: ``False`` — die Umleitung waere also ein Fehlschlag. Der Server haette jede
+#: CKAN-Abfrage verloren, sobald jemand das ``Accept`` anfasst.
+#:
+#: Gemessen am 2026-12-21 ueber beide Hosts, beide Aktionen und alle gepinnten
+#: Kennungen (22 Abfragen, 20 mit JSON als Positivkontrolle): Jeder lebende
+#: Datensatz antwortet auf **beiden** Hosts mit 200 und JSON, und die Inhalte
+#: sind deckungsgleich — 540 Schluesselpfade bei FR, 561 bei TG, 286 bei ZG,
+#: keine Abweichung. Der Laengenunterschied ist die Formatierung: Der Apex gibt
+#: das JSON ohne Leerzeichen aus, dieser Host mit.
+CKAN_BASE = "https://ckan.opendata.swiss/api/3/action"
 
 
 @dataclass(frozen=True)
