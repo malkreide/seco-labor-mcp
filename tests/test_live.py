@@ -244,6 +244,46 @@ class TestLiveAPI:
 
     @pytest.mark.asyncio
     @_ohne_antwort_kein_befund
+    async def test_die_basis_antwortet_direkt(self):
+        """Die Basis-URL darf nicht umleiten — der Client folgt keiner Umleitung.
+
+        `_HTTP_KWARGS` setzt `follow_redirects` aus Sicherheitsgruenden
+        (SEC-004) auf `False`, und `_get_with_retry` ruft `raise_for_status()`:
+        Eine 3xx waere damit ein Fehlschlag und keine Antwort. Bis zum
+        2026-12-21 zeigte die Basis auf `opendata.swiss`, und dass das trug,
+        hing an einer eigenen Kopfzeile — ohne `Accept` antwortet der Apex mit
+        **302** auf `ckan.opendata.swiss`. Der Server haette also jede
+        CKAN-Abfrage verloren, sobald jemand das `Accept` anfasst, und zwar
+        ohne dass ein Offline-Test das zeigen koennte.
+
+        Diese Zusicherung ist deshalb die Gegenprobe zur Umstellung: Sie
+        verlangt von der gepinnten Basis eine Antwort **ohne** Umleitung, und
+        sie faellt, sobald das Portal seine API verschiebt — mit dem
+        Statuscode und dem Ziel in der Meldung statt mit einem
+        `HTTPStatusError`, dem man den Grund nicht ansieht.
+        """
+        from seco_labor_mcp.server import _HTTP_KWARGS, CKAN_BASE
+
+        async with httpx.AsyncClient(**_HTTP_KWARGS) as client:
+            antwort = await client.get(
+                f"{CKAN_BASE}/package_show",
+                params={"id": sources.JAHRESREIHE.ckan_id},
+            )
+        assert not antwort.is_redirect, (
+            f"{CKAN_BASE} leitet um: HTTP {antwort.status_code} nach "
+            f"{antwort.headers.get('location')!r}. Der Client folgt dem nicht — "
+            "die Basis gehoert auf das Ziel der Umleitung gesetzt."
+        )
+        assert antwort.status_code == 200, f"HTTP {antwort.status_code} von {CKAN_BASE}"
+        typ = antwort.headers.get("content-type", "")
+        assert "json" in typ, (
+            f"{CKAN_BASE} antwortet mit {typ!r} statt JSON, {len(antwort.content)} Byte — "
+            "derselbe Fall wie die als 200 verpackte Fehlerseite des Apex"
+        )
+        assert antwort.json().get("success") is True, antwort.text[:300]
+
+    @pytest.mark.asyncio
+    @_ohne_antwort_kein_befund
     async def test_ckan_search_live(self):
         """Test real CKAN search against opendata.swiss."""
         inp = DatasetSearchInput(query="Arbeitslosigkeit Kantone", limit=3)

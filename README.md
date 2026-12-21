@@ -69,9 +69,9 @@ This server connects AI models to Swiss labor market statistics — unemployment
           ▼
   ┌───────────────────────────────────┐
   │  opendata.swiss CKAN API          │
-  │  https://opendata.swiss/api/3/    │
-  │  action/package_search            │
-  │  action/package_show              │
+  │  https://ckan.opendata.swiss/     │
+  │  api/3/action/package_search      │
+  │  api/3/action/package_show        │
   └───────────┬───────────────────────┘
               │
               ▼
