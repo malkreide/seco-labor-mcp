@@ -1,9 +1,9 @@
-"""Die kantonale Schicht: vier Kantone, vier Schemata, ein Ergebnisformat.
+"""Die kantonale Schicht: drei Kantone, drei Schemata, ein Ergebnisformat.
 
 Der nationale Weg (``sources.py``) liefert Jahresdurchschnitte. Monatswerte und
 kantonale Aufschlüsselungen gibt es national nicht maschinenlesbar — wohl aber
-bei einzelnen **Kantonen**, die ihre RAV-Zahlen selbst publizieren. Vier tun
-das in einer Form, die ein Server lesen kann; **22 nicht**.
+bei einzelnen **Kantonen**, die ihre RAV-Zahlen selbst publizieren. Drei tun
+das in einer Form, die ein Server lesen kann; **23 nicht**.
 
 Das ist die wichtigste Eigenschaft dieses Moduls, und sie steht deshalb im
 Register und nicht in einem Kommentar: ``KANTONE`` ist die vollständige Liste
@@ -12,17 +12,33 @@ benannte Absage. Eine Teilabdeckung, die sich wie eine vollständige anfühlt,
 ist schlimmer als gar keine — wer für Bern eine Zahl bekommt, die in Wahrheit
 aus Thurgau stammt, merkt es nie.
 
-**Vier Kantone, vier Schemata.** Das ist keine Nachlässigkeit der Kantone,
+**Drei Kantone, drei Schemata.** Das ist keine Nachlässigkeit der Kantone,
 sondern der Stand: jedes Statistikamt publiziert in seinem eigenen Portal mit
 eigenen Spaltennamen, eigener Zeitachse und eigenem Begriffsumfang. Ein
 gemeinsamer Parser müsste raten; stattdessen hat jeder Kanton hier einen
 eigenen Adapter, der genau ein Schema liest und bei jeder Abweichung laut
 scheitert.
 
-Was die Adapter **nicht** tun: Kantone zu einer Schweizer Zahl addieren. Vier
+Was die Adapter **nicht** tun: Kantone zu einer Schweizer Zahl addieren. Drei
 von 26 sind keine Schweiz, und die Zeitachsen decken sich nicht einmal
-untereinander (ZH jährlich seit 1991, ZG monatlich seit 1993, FR monatlich seit
-2004, TG monatlich seit 2016).
+untereinander (ZG monatlich seit 1993, FR monatlich seit 2004, TG monatlich
+seit 2016).
+
+**Zürich stand hier bis zum 2026-12-21.** Der Kanton hatte die Reihe im Portal
+schon als «nichtweitergefuehrt» verschlagwortet; seit dem 11.12.2026 fiel die
+Live-Suite über sie. Gemessen am 2026-12-21 gegen ``ckan.opendata.swiss``: die
+gepinnte Kennung antwortet mit **HTTP 403** («Access denied: User  not
+authorized to read package …»), der Slug ``arbeitslose-anz`` mit **HTTP 404**.
+Zurückgezogen also, nicht umgezogen — und keine der 23 Zürcher Organisationen
+des Portals führt einen Nachfolger (je Organisation ``package_search`` nach
+«arbeitslos OR arbeitslosigkeit OR stellensuchende»: 22 ohne Treffer, eine mit
+einem COVID-Monitoring; portalweit 37 Treffer als Positivkontrolle). Die CSV
+des Kantons (``KANTON_ZUERICH_107.csv``) liefert weiter, aber ohne
+Metadatensatz auch ohne Lizenz und Herausgeber — und eine Zahl ohne beides
+nennt ihre Quelle nicht mehr. ``ZH`` fällt deshalb unter dieselbe benannte
+Absage wie die übrigen 22 Kantone ohne maschinenlesbare Reihe. Ob der
+Datensatz wiederkommt, bewacht ``test_zuerich_ist_weiterhin_zurueckgezogen``
+in ``tests/test_live.py``.
 """
 
 from __future__ import annotations
@@ -33,6 +49,28 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 Granularitaet = Literal["monatlich", "jaehrlich"]
+
+#: Kantone der Schweiz. Die Differenz zu ``KANTONE`` ist die Zahl derer ohne
+#: maschinenlesbare Reihe, und beide Zahlen stehen in Antworten des Servers.
+#: Dort werden sie **gerechnet und nicht geschrieben**: Ein Zahlwort neben
+#: einer lebenden Liste wandert nicht mit. Genau das fiel am 2026-12-21 auf,
+#: als mit ZH ein Kanton wegfiel und «Vier Kantone tun es, 22 nicht» an vier
+#: Stellen stehenblieb — vier Behauptungen, die mit dem Register nichts mehr
+#: zu tun hatten.
+KANTONE_SCHWEIZ = 26
+
+_ZAHLWORT = {2: "zwei", 3: "drei", 4: "vier", 5: "fünf", 6: "sechs", 7: "sieben"}
+
+
+def zahlwort(n: int, gross: bool = False) -> str:
+    """Das Zahlwort zu ``n``; ausserhalb der Tabelle die Ziffer.
+
+    Die Tabelle beginnt bei zwei. Bei einem einzigen Kanton waere der Satz
+    ohnehin falsch gebeugt («Ein Kantone tun es»), und eine Ziffer macht das
+    sichtbar, statt es zu verdecken.
+    """
+    wort = _ZAHLWORT.get(n, str(n))
+    return wort[0].upper() + wort[1:] if gross else wort
 
 
 class KantonsReiheNichtLesbarError(RuntimeError):
@@ -149,23 +187,6 @@ KANTONE: dict[str, KantonsReihe] = {
         # richtige der beiden auswaehlt.
         felder=("jahr", "monat", "kennzahl", "anzahl"),
         felder_zweite=("jahr", "monat", "kennzahl", "quote"),
-    ),
-    "ZH": KantonsReihe(
-        kanton="ZH",
-        ckan_id="f2b15a2d-8d3d-413d-8d0d-e21553e997e4",
-        slug="arbeitslose-anz",
-        herausgeber="Statistisches Amt Kanton Zürich",
-        granularitaet="jaehrlich",
-        ab="1991",
-        kennzahlen=("Arbeitslose [Anz.]",),
-        gebietsebene="Gemeinde",
-        hinweis=(
-            "Als einzige **jährlich** und nach Gemeinde — nicht monatlich. Eine "
-            "Gemeindezahl beantwortet eine andere Frage als ein Kantonsmonat "
-            "und wird deshalb auch anders beschriftet."
-        ),
-        trennzeichen=",",
-        felder=("BFS_NR", "GEBIET_NAME", "INDIKATOR_JAHR", "INDIKATOR_VALUE"),
     ),
 }
 
@@ -331,41 +352,7 @@ def parse_zg(payload: bytes, reihe: KantonsReihe, quoten: bytes | None = None) -
     return {"kanton": "ZG", "granularitaet": "monatlich", "nach_periode": punkte}
 
 
-def parse_zh(payload: bytes, reihe: KantonsReihe) -> dict[str, Any]:
-    """Zuerich: Jahreswerte — die einzige nicht-monatliche Reihe.
-
-    **Gemeinden und Aggregate stehen in derselben Spalte.** «Zürich - ganzer
-    Kanton», «Bezirk Horgen» und «Region Glattal» sehen in `GEBIET_NAME` aus
-    wie Gemeinden; eine nach Groesse sortierte Liste stellt dann den
-    Kantonswert an die Spitze der «groessten Gemeinden». Unterschieden werden
-    sie an `BFS_NR`: Aggregate tragen 0, Gemeinden ihre echte Nummer.
-
-    Der Adapter trennt beides und liefert `nach_gemeinde` und `aggregate` —
-    wer sie mischt, vergleicht einen Kanton mit einer Gemeinde.
-    """
-    zeilen = _lies_csv(payload, reihe.trennzeichen)
-    _pflichtfelder(zeilen, reihe)
-    gemeinden: dict[str, dict[str, float]] = {}
-    aggregate: dict[str, dict[str, float]] = {}
-    for z in zeilen:
-        wert = _zahl(z.get("INDIKATOR_VALUE", ""))
-        jahr = (z.get("INDIKATOR_JAHR") or "").strip()
-        gebiet = (z.get("GEBIET_NAME") or "").strip()
-        if wert is None or not jahr or not gebiet:
-            continue
-        ziel = aggregate if (z.get("BFS_NR") or "").strip() in {"", "0"} else gemeinden
-        ziel.setdefault(jahr, {})[gebiet] = wert
-    if not gemeinden:
-        raise KantonsReiheNichtLesbarError("ZH: keine auswertbaren Gemeindezeilen")
-    return {
-        "kanton": "ZH",
-        "granularitaet": "jaehrlich",
-        "nach_gemeinde": gemeinden,
-        "aggregate": aggregate,
-    }
-
-
-PARSER = {"TG": parse_tg, "FR": parse_fr, "ZG": parse_zg, "ZH": parse_zh}
+PARSER = {"TG": parse_tg, "FR": parse_fr, "ZG": parse_zg}
 
 
 def herkunftszeile(reihe: KantonsReihe) -> str:

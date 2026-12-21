@@ -109,9 +109,9 @@ The three series do **not** measure the same thing: in 2000 the ILO figure is
 1.76× the registered one. The server reports them separately and labelled, and
 never converts one into the other.
 
-### The cantonal layer: four cantons, four schemas
+### The cantonal layer: three cantons, three schemas
 
-There is no national monthly series — but **four cantons publish their own
+There is no national monthly series — but **three cantons publish their own
 RAV figures**, each in its own portal with its own column names. For those,
 `seco_get_unemployment_overview(canton=…)` returns real values:
 
@@ -120,13 +120,20 @@ RAV figures**, each in its own portal with its own column names. For those,
 | **TG** | monthly | 2016-01 | canton | only series **by age class** → youth unemployment as a count |
 | **FR** | monthly | 2004-01 | canton **and Switzerland** | carries the national monthly figure as a comparison row |
 | **ZG** | monthly | 1993-01 | canton | youth unemployment only as a **rate**, not a count |
-| **ZH** | **annual** | 1991 | **municipality** | no monthly values; districts and regions sit in the same column as municipalities and are separated out |
 
-**The other 22 cantons get a named refusal** — no figure from another canton
+**The other 23 cantons get a named refusal** — no figure from another canton
 and no national aggregate. Partial coverage that feels complete is worse than
 none.
+**ZH was the fourth until 2026-12-21.** The canton withdrew its series from
+opendata.swiss: `package_show` answers the pinned id with HTTP 403 and the
+slug with 404, and no successor dataset exists in any of the 23 organisations
+the portal lists under Zürich. The CSV file itself still answers, but without
+a metadata record it comes without a licence and without a named publisher —
+and a figure without either no longer names its source. `ZH` therefore falls
+under the same named refusal as the other cantons. Whether the dataset comes
+back is watched by `test_zuerich_ist_weiterhin_zurueckgezogen`.
 
-The four series are **not comparable with each other** and do not add up to a
+The three series are **not comparable with each other** and do not add up to a
 Swiss figure: different time axes, different geographic levels, and in ZG's
 case a rate rather than a count.
 
@@ -144,7 +151,7 @@ which offers no interface a server could call.
 |------|-------------|--------------|
 | `seco_search_datasets` | Search labour-market datasets on opendata.swiss (publisher shown per hit) | Discovery |
 | `seco_get_dataset` | Full metadata + download links for a dataset | Data access |
-| `seco_get_unemployment_overview` | Registered unemployed: national annual, cantonal for TG/FR/ZG/ZH | Labor market overview |
+| `seco_get_unemployment_overview` | Registered unemployed: national annual, cantonal for FR/TG/ZG | Labor market overview |
 | `seco_get_youth_unemployment` | Youth unemployment (15–24) — **TG** (count) and **ZG** (rate) only | 🎓 Berufswahlberatung |
 | `seco_get_job_seekers` | Registered job seekers, national, annual series from 2000 | Training demand |
 | `seco_get_open_positions` | Open positions — **no national series available** | Sector analysis |
@@ -266,10 +273,10 @@ Tool: seco_search_datasets
 Input: { "query": "Jugendarbeitslosigkeit Alter", "limit": 5 }
 ```
 
-### Get cantonal unemployment for Zürich
+### Get cantonal unemployment for Zug
 ```
 Tool: seco_get_unemployment_overview
-Input: { "canton": "ZH", "response_format": "markdown" }
+Input: { "canton": "ZG", "response_format": "markdown" }
 ```
 
 ### Get monthly report URL

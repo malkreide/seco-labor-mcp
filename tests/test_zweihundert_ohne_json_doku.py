@@ -2,10 +2,12 @@
 
 Der Abschnitt «Und ein 200 kann gar keine Antwort auf die Frage sein» in
 `CLAUDE.md` und der Docstring des Waechters
-`test_der_slug_ist_fuer_zh_ein_weg_zurueck` nennen dieselben vier Zahlen: zwei
-Antwortlaengen, ihre Differenz und die Statuscodes der Nachstellung. Zwei
-Stellen mit derselben Zahl driften auseinander, sobald eine davon nachgezogen
-wird und die andere nicht — und nichts wird dabei rot.
+`test_zuerich_ist_weiterhin_zurueckgezogen` nennen dieselben Zahlen: zwei
+Antwortlaengen, ihre Differenz, die Statuscodes der Nachstellung und — seit dem
+21.12.2026, als die Quelle die Frage beantwortet hat — die beiden 4xx-Codes,
+mit denen sie den Datensatz absagt. Zwei Stellen mit derselben Zahl driften
+auseinander, sobald eine davon nachgezogen wird und die andere nicht — und
+nichts wird dabei rot.
 
 Dieselbe Klasse wie `tests/test_codex_tabellen_doku.py` und
 `tests/test_handgriff_zahlen_doku.py`: Gegatet wird nicht, ob die Aussage
@@ -14,8 +16,8 @@ stimmt, sondern dass die Datei sich nicht selbst widerspricht.
 WAS HIER NICHT GEPRUEFT WIRD
 ----------------------------
 Ob opendata.swiss heute noch so antwortet. Das misst der Live-Waechter, und
-nur er. Die Zahlen hier sind eine Aufzeichnung vom 13.12.2026 und sollen sich
-nicht mit der Quelle aendern — aendert sich die Quelle, kommt eine neue
+nur er. Die Zahlen hier sind eine Aufzeichnung vom 13.12.2026, am 21.12.2026
+unveraendert nachgemessen, und sollen sich nicht mit der Quelle aendern — aendert sich die Quelle, kommt eine neue
 Messung dazu, und dann ist diese hier Vergangenheit und bleibt stehen.
 
 WARUM DIE DIFFERENZ MITGEPRUEFT WIRD
@@ -51,6 +53,12 @@ _SCHLEIFE = re.compile(r"for code in \(([\d,\s]+)\):")
 # Aufzaehlung nahm und nichts fallen sah.
 _AUFZAEHLUNG = re.compile(r"Nachgestellt über ([^—]+)—")
 
+# Die Codes, mit denen `ckan.opendata.swiss` den zurueckgezogenen Datensatz
+# absagt. Im Abschnitt stehen sie fett, im Waechter als Tupel — zwei Stellen,
+# dieselbe Messung.
+_FETT = re.compile(r"\*\*(\d{3})\*\*")
+_TUPEL = re.compile(r"status_code in \(([\d,\s]+)\)")
+
 
 def _abschnitt(text: str, anfang: str, ende: str) -> str:
     """Den Bereich zwischen zwei Markierungen, oder laut scheitern.
@@ -77,8 +85,8 @@ def _md_abschnitt() -> str:
 def _waechter_docstring() -> str:
     return _abschnitt(
         _LIVE.read_text(encoding="utf-8"),
-        "async def test_der_slug_ist_fuer_zh_ein_weg_zurueck",
-        '"""\n        reihe = kantone.KANTONE["ZH"]',
+        "async def test_zuerich_ist_weiterhin_zurueckgezogen",
+        '"""\n        with pytest.raises(',
     )
 
 
@@ -169,4 +177,54 @@ def test_der_abschnitt_nennt_genau_die_nachgestellten_statuscodes() -> None:
         f"Der Abschnitt gibt {genannt} als nachgestellt aus, nachgestellt sind "
         f"aber {nachgestellt}. Eine der beiden Stellen ist nachgezogen worden "
         "und die andere nicht."
+    )
+
+
+def _rueckzug_abschnitt() -> str:
+    """Der Absatz, der die Absage der Quelle beziffert."""
+    return _abschnitt(
+        _CLAUDE_MD.read_text(encoding="utf-8"),
+        "**Zehn Tage später ist die Frage beantwortet",
+        "**Und die Verpackung hängt an einer eigenen Kopfzeile.**",
+    )
+
+
+def _abgesagt_laut_abschnitt() -> list[int]:
+    """Die 4xx-Codes des Absatzes — nicht jede dreistellige Zahl darin.
+
+    Gelesen wird nur, was fett ausgezeichnet ist: Der Absatz nennt daneben
+    auch 200 und 302, und die sind die Antwort des *anderen* Hosts.
+    """
+    return sorted({int(c) for c in _FETT.findall(_rueckzug_abschnitt()) if c.startswith("4")})
+
+
+def _abgesagt_laut_waechter() -> list[int]:
+    treffer = _TUPEL.search(_LIVE.read_text(encoding="utf-8"))
+    assert treffer, "der Waechter prueft keinen Statuscode mehr — Erkenner pruefen"
+    return sorted(int(z) for z in treffer.group(1).replace(" ", "").split(",") if z)
+
+
+def test_beide_stellen_nennen_ueberhaupt_absagecodes() -> None:
+    """Kontrolle vor der Messung, auf beiden Seiten."""
+    abschnitt = _abgesagt_laut_abschnitt()
+    waechter = _abgesagt_laut_waechter()
+    assert len(abschnitt) == 2, f"der Absatz nennt {abschnitt} statt zweier 4xx-Codes"
+    assert len(waechter) == 2, f"der Waechter prueft {waechter} statt zweier Codes"
+
+
+def test_der_waechter_akzeptiert_genau_die_abgesagten_codes() -> None:
+    """Prosa gegen Zusicherung: Der Waechter muss dieselben Codes tragen.
+
+    Faellt der Absatz auf einen anderen Code zurueck — etwa weil der Kanton
+    den Datensatz loescht statt ihn zu sperren und aus dem 403 ein 404 wird —,
+    dann prueft der Waechter weiter einen Zustand, den die Quelle nicht mehr
+    hat. Gruen bliebe er trotzdem, weil er beide Codes akzeptiert; gemerkt
+    haette es niemand. Diese Zusicherung merkt es.
+    """
+    abschnitt = _abgesagt_laut_abschnitt()
+    waechter = _abgesagt_laut_waechter()
+    assert abschnitt == waechter, (
+        f"CLAUDE.md nennt {abschnitt} als Absage der Quelle, der Waechter in "
+        f"tests/test_live.py akzeptiert {waechter}. Eine der beiden Stellen ist "
+        "nachgezogen worden und die andere nicht."
     )

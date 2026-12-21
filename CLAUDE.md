@@ -332,6 +332,84 @@ Lauf also beides: Timeouts auf den einen Pfaden und prompte HTML-Seiten auf den
 Zürcher. Die Meldung `state=finding` und die Zahl der Fehlschläge waren an
 beiden Tagen dieselben wie am 16.; was fehlte, stand nur in der Spalte daneben.
 
+**Zehn Tage später ist die Frage beantwortet, und zwar von der Quelle selbst:
+Der Datensatz ist zurückgezogen.** Am 21.12.2026, nach neun roten Läufen,
+gegen `ckan.opendata.swiss` statt gegen den Apex:
+
+| Kennung | Host | Antwort |
+|---|---|---|
+| gepinnte UUID | `ckan.opendata.swiss` | **403** `{"__type":"Authorization Error","message":"Access denied: User  not authorized to read package …"}` |
+| Slug `arbeitslose-anz` | `ckan.opendata.swiss` | **404** `{"__type":"Not Found Error","message":"Not found"}` |
+| gepinnte UUID | `opendata.swiss` | 200, `text/html`, 10'830 Byte, `<title>Fehler 403 |` |
+| Slug | `opendata.swiss` | 200, `text/html`, 10'579 Byte, `<title>Fehler 404 |` |
+
+Damit sind beide offenen Fragen des Abschnitts darüber beantwortet. **Welche
+Seite das ist:** die Fehlerseite des Portals, und die 251 Byte Unterschied sind
+der Unterschied zwischen «Fehler 403» und «Fehler 404» — nicht zwischen
+Datensatz- und Fehlerseite, wie dort als zweite Möglichkeit steht. **Ob eine
+Wiederholung hülfe:** nein. Neun Läufe über zehn Tage, einer davon ohne jede
+andere Störung, und immer dieselbe Seite.
+
+Die Positivkontrolle lief im selben Durchgang mit und ist ausgegeben: vier
+gepinnte Kennungen gegen beide Hosts, 12 der 16 Abfragen mit JSON — TG, FR und
+ZG antworten auf **beiden** Hosts mit 200 und JSON. Es ist also der Datensatz
+und nicht der Endpunkt.
+
+Einen Nachfolger gibt es nicht: keine der 23 Zürcher Organisationen des Portals
+führt einen Datensatz zu «arbeitslos», «arbeitslosigkeit» oder
+«stellensuchende» (22 ohne Treffer, eine mit einem COVID-Monitoring, bei 37
+Treffern portalweit als Kontrolle). Die CSV des Kantons antwortet weiter mit
+200 und rund 832 KB — aber ohne Metadatensatz auch ohne Lizenz und ohne
+benannten Herausgeber. `ZH` ist deshalb aus dem Register genommen; der Rückweg
+hängt an `test_zuerich_ist_weiterhin_zurueckgezogen`.
+
+**Und die Verpackung hängt an einer eigenen Kopfzeile.** Dieselbe Anfrage an
+denselben Apex-Host, einmal mit dem `Accept` des Clients
+(`application/json, text/csv, */*`) und einmal ohne:
+
+| | Antwort |
+|---|---|
+| mit `Accept` | **200**, `text/html` — die Fehlerseite |
+| ohne `Accept` | **302** auf `ckan.opendata.swiss/api/3/action/package_show?id=…`, und dort die ehrliche 4xx-Antwort |
+
+Die Absage der Quelle war also die ganze Zeit zu haben; verdeckt hat sie eine
+Kopfzeile, die dieser Server selbst schickt. Der Handgriff daraus ist klein und
+hätte zehn Tage gespart: **Einen 2xx-ohne-JSON-Fall einmal ohne die eigenen
+Kopfzeilen wiederholen.** Was dann kommt, ist die Antwort auf die Frage — die
+Fehlerseite ist nur das, was die Quelle *diesem* Client ausliefert.
+
+**Der nginx-403 dieses Containers war die eigene Probe.** Oben steht, dem
+Container dieser Sitzung antworte der Rand des Portals auf *jede* Anfrage mit
+einem nginx-403, «also die Quelle und nicht der Proxy». Der zweite Teil stimmt,
+der erste ist am 21.12.2026 widerlegt — gegen `status_show` desselben Hosts:
+
+| Aufruf | User-Agent | Antwort |
+|---|---|---|
+| curl | dessen Vorgabe (`curl/8.x`) | **403**, `text/html`, nginx |
+| curl | leer (`-A ""`) | **403**, nginx |
+| curl | der des Servers (`seco-labor-mcp/…`) | **302** |
+| curl | `python-httpx/0.29.0` | **302** |
+| httpx | dessen Vorgabe | **200**, `application/json` |
+
+Gesperrt ist also nicht der Container, sondern curls Vorgabe-Kennung. Was das
+gekostet hat: Die Messung wanderte auf den Runner, I14Y wurde als Umweg geprüft,
+und die Frage nach dem Inhalt der HTML-Seite blieb zehn Tage offen — für eine
+Sperre, die nur das eine Werkzeug traf.
+
+**Die Positivkontrolle war da und konnte es nicht zeigen.** Sie lief gegen
+`ld.admin.ch` (200) und `bfs.admin.ch` (302) — also mit demselben curl gegen
+*andere Hosts*. Damit trennt sie Netz von Quelle, und genau das hat sie
+geleistet. Die verdächtige Grösse war aber nicht der Host, sondern der Client:
+**Eine Kontrolle, die eine andere Grösse variiert als die fragliche, kann den
+Befund nicht widerlegen — sie bestätigt ihn in der Form, in der er falsch ist.**
+Zwei Zeilen hätten genügt: dieselbe URL noch einmal, einmal mit einem anderen
+Werkzeug.
+
+Was dabei **nicht** gemessen ist: ob der 403 am 13.12. auch für httpx galt. Von
+hier aus wurde damals nur mit curl gefragt; die Verallgemeinerung «jede
+Anfrage» war schon an jenem Tag nicht belegt, falsch ist sie nachweislich erst
+für den 21.12.
+
 **Dieselbe Falle bei einer Konfigurationsoption: die Vorgabe lesen, bevor man
 einen Schlüssel für wirkungslos hält.** Am 29.8.2026 fielen die
 `labels:`-Zeilen aus den `dependabot.yml` des Portfolios, begründet mit

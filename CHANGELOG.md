@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Entfernt
+
+- **Der Kanton Zürich fällt aus der kantonalen Schicht — die Quelle hat die
+  Reihe zurückgezogen.** Seit dem 11.12.2026 war die geplante Live-Suite rot,
+  neun Läufe lang, immer dieselben drei Zürcher Tests. Gemessen am
+  21.12.2026: `package_show` antwortet auf die gepinnte Kennung
+  `f2b15a2d-8d3d-413d-8d0d-e21553e997e4` mit **HTTP 403** («Access denied:
+  User  not authorized to read package …») und auf den Slug `arbeitslose-anz`
+  mit **HTTP 404**. Der Datensatz trug im Portal schon das Schlagwort
+  `nichtweitergefuehrt`.
+
+  Einen Nachfolger gibt es nicht: Keine der 23 Zürcher Organisationen des
+  Portals führt einen Datensatz zu «arbeitslos», «arbeitslosigkeit» oder
+  «stellensuchende» (22 ohne Treffer, eine mit einem COVID-Monitoring; 37
+  Treffer portalweit als Positivkontrolle). Die CSV-Datei des Kantons
+  antwortet weiter mit 200, aber ohne Metadatensatz auch ohne Lizenz und ohne
+  benannten Herausgeber — und eine Zahl ohne beides nennt ihre Quelle nicht
+  mehr. Für Nutzende heisst das: `canton="ZH"` bekommt dieselbe benannte
+  Absage wie die übrigen 23 Kantone, statt einer Zahl ohne Herkunft.
+
+  Entfallen sind der Adapter `parse_zh`, der Registereintrag, die
+  Aufzeichnung `kanton_zh.csv` und die Zürcher Verzweigung im Werkzeug. Ob
+  der Datensatz wiederkommt, bewacht neu
+  `test_zuerich_ist_weiterhin_zurueckgezogen` in beiden gemessenen Formen —
+  der ehrlichen 4xx-Antwort von `ckan.opendata.swiss` und der als HTTP 200
+  verpackten Fehlerseite des Apex-Hosts.
+
+- **Die Zahl der Kantone steht nicht mehr geschrieben im Text.** «Vier
+  Kantone tun es, 22 nicht» stand an vier Stellen in den Antworten des
+  Servers, und keine davon wurde rot, als ZH wegfiel — eine geschriebene Zahl
+  neben einem lebenden Register stimmt immer mit sich selbst überein. Die
+  Antworten rechnen die beiden Zahlen jetzt aus `KANTONE`, und
+  `test_die_absage_rechnet_die_kantonszahlen` prüft beide Richtungen.
+
 ### Geändert
 
 - **Ein Aussetzer von opendata.swiss ist kein Befund mehr — und meist gar

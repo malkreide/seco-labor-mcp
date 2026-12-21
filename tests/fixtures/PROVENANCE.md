@@ -130,14 +130,6 @@ Die lassen sich nicht auf Zuruf aufzeichnen.
 - **Groesse:** 234 B (Quelle: 806 Datenzeilen)
 - **SHA-256:** `ca700616289ebc6506e6daca620f24bf5871d41e260d10c6c222556da50622f4`
 
-## `kanton_zh.csv`
-
-- **Quelle:** `https://www.web.statistik.zh.ch/ogd/data/KANTON_ZUERICH_107.csv`
-- **Aufgezeichnet:** 2026-08-15
-- **Auswahl:** Kopfzeile unveraendert, keine Spalte entfernt; 554 von 6582 Datenzeilen: die juengsten Perioden vollstaendig. Statistisches Amt Kanton Zürich, jaehrlich ab 1991
-- **Groesse:** 65344 B (Quelle: 6582 Datenzeilen)
-- **SHA-256:** `6b12a770f674f85bd7faf81c0804cf17ebae0e7f3f43ce28c8eb255a287ef39e`
-
 ## `uvg_schluesselzahlen.html`
 
 - **Quelle:** `https://www.unfallstatistik.ch/d/neuza/schluesselzahlen_d.htm`

@@ -6,9 +6,9 @@ Real-world queries by audience. Indicate per example whether an API key is requi
 Lehrpersonen, Schulbehörden, Fachreferent:innen
 
 **Regionale Jugendarbeitslosigkeit analysieren**
-«Wie hat sich die Jugendarbeitslosigkeit im Kanton Zürich im Vergleich zum Vormonat entwickelt?»
-→ `seco_get_youth_unemployment(canton="ZH")`
-Warum nützlich: Hilft der Schulbehörde und der Berufsberatung, den aktuellen Druck auf dem Lehrstellenmarkt im eigenen Kanton frühzeitig zu erkennen.
+«Wie hat sich die Jugendarbeitslosigkeit im Kanton Thurgau im Vergleich zum Vormonat entwickelt?»
+→ `seco_get_youth_unemployment(canton="TG")`
+Warum nützlich: Hilft der Schulbehörde und der Berufsberatung, den aktuellen Druck auf dem Lehrstellenmarkt im eigenen Kanton frühzeitig zu erkennen. Nach Alter aufgeschlüsselt publizieren nur `TG` (Anzahl) und `ZG` (Quote); für jeden anderen Kanton antwortet das Werkzeug mit einer benannten Absage statt mit einer fremden Zahl.
 
 **Offene Stellen in bestimmten Berufen prüfen**
 «Welche Lehrberufe unterliegen aktuell der Stellenmeldepflicht, weil die Arbeitslosenquote über 5% liegt?»
@@ -26,8 +26,8 @@ Warum nützlich: Gibt Eltern eine faktenbasierte Grundlage, um mit ihren Kindern
 
 **Regionale Arbeitsmarktlage einschätzen**
 «Wie steht unser Kanton im nationalen Vergleich bei der Arbeitslosigkeit da?»
-→ `seco_get_unemployment_overview(canton="ZH")`
-Warum nützlich: Erlaubt interessierten Eltern, die wirtschaftliche Lage in ihrer Wohnregion besser einzuordnen.
+→ `seco_get_unemployment_overview(canton="ZG")`
+Warum nützlich: Erlaubt interessierten Eltern, die wirtschaftliche Lage in ihrer Wohnregion besser einzuordnen. Echte Werte liefert das Werkzeug für `FR`, `TG` und `ZG` — Zürich stand hier bis zum 2026-12-21 und hat seine Reihe von opendata.swiss zurückgezogen.
 
 ### 🗳️ Bevölkerung & öffentliches Interesse
 Allgemeine Öffentlichkeit, politisch und gesellschaftlich Interessierte
@@ -54,7 +54,7 @@ Warum nützlich: Demonstriert, wie LLMs strukturierte Json-Daten nutzen können,
 
 **Kontextualisierte Wirtschaftsanalyse (Multi-Server)**
 «Wie korreliert die Arbeitslosigkeit im Kanton Zürich mit den dortigen Bildungsabschlüssen und den nationalen Wirtschaftsdaten?»
-→ `seco_get_unemployment_overview(canton="ZH")`
+→ `seco_get_unemployment_overview()` *(national; der Kanton Zürich hat seine eigene Reihe am 2026-12-21 zurückgezogen, das Werkzeug gibt für `canton="ZH"` deshalb keine Zahl mehr aus)*
 → `zurich_get_education_stats(...)` *(via [zurich-opendata-mcp](https://github.com/malkreide/zurich-opendata-mcp))*
 → `snb_get_gdp_growth(...)` *(via [swiss-snb-mcp](https://github.com/malkreide/swiss-snb-mcp))*
 Warum nützlich: Zeigt die Stärke des Portfolios, indem Arbeitsmarktdaten des SECO mit lokalen Bildungsdaten der Stadt Zürich und makroökonomischen Zahlen der SNB kombiniert werden.

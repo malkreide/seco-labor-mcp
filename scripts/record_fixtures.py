@@ -60,7 +60,12 @@ SUCHBEGRIFF = "arbeitslose kantone"
 # seiner Wirkung der Beleg fuer den Befund ist. Faellt sie eines Tages mit
 # Treffern zurueck, ist die Organisation wieder da und der Befund erledigt.
 FRUEHERER_ORG_FILTER = "staatssekretariat-fur-wirtschaft-seco"
-DATENSATZ = "arbeitslose-anz"  # traegt eine CSV-Ressource, die der Server liest
+# Bis zum 2026-12-21 stand hier `arbeitslose-anz`, die Zuercher Reihe. Die
+# ist zurueckgezogen: `package_show` antwortet auf den Slug mit 404 und auf
+# die UUID mit 403. Ein Recorder mit diesem Ziel bricht beim ersten CKAN-
+# Schritt ab und hinterlaesst genau den halb geschriebenen Fixture-Ordner,
+# vor dem `holen()` zwei Absaetze weiter oben warnt.
+DATENSATZ = "arbeitsmarktstatistik"  # traegt eine CSV-Ressource, die der Server liest
 UVG_JAHRGANG = 26  # Ts26.pdf
 UVG_BRANCHE = ("BUV", "41")  # NOGA 41 Hochbau
 
@@ -224,9 +229,11 @@ def main() -> int:
         "ckan_package_show.json",
         resp.content,
         str(resp.url),
-        f"vollstaendig; Datensatz {DATENSATZ!r} — ein beliebiger Datensatz, an "
-        "dem die Form einer `package_show`-Antwort belegt ist. Die gepinnte "
-        "Jahresreihe steht eigens weiter unten",
+        f"vollstaendig; Datensatz {DATENSATZ!r} — ein Datensatz, an dem die "
+        "Form einer `package_show`-Antwort belegt ist. Hier stand bis zum "
+        "2026-12-21 `arbeitslose-anz`; seit dessen Rueckzug ist es die "
+        "Zuger Reihe, also keine beliebige mehr, sondern eine aus dem "
+        "Register. Die gepinnte Jahresreihe steht eigens weiter unten",
     )
 
     # --- Die gepinnte BFS-Tabelle mit den SECO-Reihen --------------------
