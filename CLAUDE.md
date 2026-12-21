@@ -223,6 +223,68 @@ Was **nicht** gemessen ist, wie weit das trägt. Belegt ist der Gruppenblock fü
 die Zeilen 452 bis 460. Ob jeder Schritttyp seinen Körper so ausschreibt, sagt
 das nicht. Der Fund hängt an `tests/test_log_filter_doku.py`.
 
+**Und am selben Tag hat eine Probe gegriffen und trotzdem nichts gemessen.**
+Sieben Verfälschungen sollten die Zusicherungen des Absatzes darüber prüfen.
+Sechs liessen Tests fallen; eine liess jeden Test grün und sah damit aus wie
+ein blinder. Sie nahm aus dem Satz «am Präfix `##[warning]` und daran …» die
+Marke heraus.
+
+Blind war er nicht. Die Zusicherung lautete `assert "##[warning]" in rumpf`,
+und die Marke steht **zweimal** in jenem Absatz: einmal in dem Satz, den die
+Probe traf, und einmal im zitierten Ausgabeblock darüber. Die Ersetzung hat
+also genau getan, was sie sollte — entschärft hat sie die Zusicherung nicht.
+
+**Das ist eine dritte Art, auf die eine Gegenprobe täuscht.** Die beiden
+bekannten stehen oben: Die Probe greift nicht (22.11.2026, maskierte
+Backticks), oder der Parser liest ihr Ergebnis falsch (21.12.2026,
+`SUBFAILED`). Hier greift die Probe, der Parser liest richtig, und der Befund
+ist trotzdem falsch — weil die Zusicherung aus einer **anderen Stelle
+desselben Textes** gespeist wird. Der Handgriff «erst prüfen, dass die Probe
+gegriffen hat» deckt das nicht ab: `assert text.count(alt) == 1` zählt das
+Muster der *Probe* und nicht die Nadel der *Zusicherung*. Beide Zahlen können
+stimmen und verschiedene Stellen meinen.
+
+Zwei Handgriffe daraus:
+
+- **Die Nadel im Heuhaufen zählen, nicht bloss finden.** Wo eine Zusicherung
+  mit `in` auf eine Zeichenkette prüft, gehört deren Zahl im ganzen geprüften
+  Text gezählt: Bei 0 ist sie weg, bei 1 ist sie zu widerlegen, ab 2 nicht
+  mehr. Das ist dieselbe Zeile Code wie die Kontrolle der Probe, nur an der
+  anderen Stelle — und sie steht jetzt als
+  `test_jedes_genannte_stueck_steht_genau_einmal_im_absatz` im selben Test.
+  Gezählt gehört dabei der Text, den die Probe anfasst, und nicht nur die
+  Prosa: Beim Gaten genau dieses Absatzes ist derselbe Fehler gleich noch
+  einmal passiert, eine Ebene weiter innen. Das gebundene Muster stand dreimal
+  im Testquelltext — als Satz, als Kontrolle und als Zusicherung —, die Probe
+  traf die Kontrolle, und der sehende Test sah wieder aus wie ein blinder.
+  Angesetzt wird sie seither an den Daten des Tests statt an seinem Muster.
+- **Ein `in text` ist keine Behauptung.** Dass ein Wort irgendwo im Absatz
+  vorkommt, belegt nicht, dass der Absatz etwas damit sagt. Die berichtigte
+  Fassung bindet die Marken an den Satz, der sie benennt, und prüft zusätzlich,
+  ob die *dort genannten* Marken die beiden Formen wirklich trennen — sie
+  fällt also, wenn der Satz verschwindet, und auch, wenn er etwas Falsches
+  nennt.
+
+**Wie weit die Bauart reicht, ist am 21.12.2026 erhoben, nach der
+Berichtigung.** Neun Zusicherungen dieser Form stehen in den Doku-Gates dieses
+Repos:
+
+| Bauart | Stellen | verwundbar |
+|---|---|---|
+| Mitgliedschaft in einer *Menge* — `in` ist dort exakt, kein Teilstring | 2 | nein, ausgeschlossen |
+| langer, berechneter Satz gegen `CLAUDE.md`, je einmal vorkommend | 5 | nein |
+| kurze Nadel in einem langen Text | 2 | nein, jede genau einmal |
+
+Verwundbar war genau eine, und das war die berichtigte. Die Kontrolle zur
+mittleren Zeile ist ausgegeben: Das längste wörtliche Zitat darunter kommt in
+der ganzen Datei einmal vor.
+
+Die Neun ist der Stand jenes Tages und keine Eigenschaft des Repos — eine neue
+Zusicherung dieser Form kann jederzeit dazukommen, und der nächste Absatz
+bringt sie womöglich mit. Gehalten wird deshalb nicht die Erhebung, sondern die
+Eigenschaft an der einen Stelle, an der sie gebissen hat. Der Fund hängt an
+`tests/test_gegenprobe_bauart_doku.py`.
+
 Die Nebenwirkung von `git push origin --delete` ist gemessen und hängt an
 `tests/test_prune_doku.py`; der Absatz zum Prune-Fund weiter unten nennt
 denselben Fall von seiner Seite aus.
