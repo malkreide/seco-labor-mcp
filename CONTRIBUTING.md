@@ -49,11 +49,19 @@ workflow*. See [`.github/workflows/live.yml`](.github/workflows/live.yml).
 
 **Who sees it:** A red run with a `finding` opens an issue labelled `upstream`, titled “Live-Tests rot: <affected source> (<Datum>)” — the source is derived from the class of the failing tests (`TestLiveUvg` → unfallstatistik.ch, `TestLiveAPI` → labour-market data from opendata.swiss, BFS and the cantons). A second red run recognises the open issue by the stable prefix “Live-Tests rot” and appends to that same thread rather than opening a second one. Once the suite is green again, the issue closes itself.
 
-**Three answers, not two.** `scripts/classify_live_run.py` reads the JUnit XML rather than
+**Four answers, not two.** `scripts/classify_live_run.py` reads the JUnit XML rather than
 the exit code and separates `clear` (ran, green), `finding` (ran, something
-fell) and `unknown` (did not run — install failed, nothing collected,
-everything skipped, or a source that did not answer). An `unknown` never
-closes an issue: closing would claim a comparison that never happened.
+fell), `quelle-aus` (ran, but at least one test could not reach its source and
+skipped itself) and `unknown` (did not run at all — install failed, nothing
+collected, everything skipped, no report). Neither of the last two ever closes
+an issue: closing would claim a comparison that never happened.
+
+**The job turns red on `finding` and `unknown`, not on `quelle-aus`.** Until
+2026-12-21 a silent upstream was red too; that day's 10:44 UTC run therefore
+showed red on “16 passed, 11 skipped” with not a single failure, because
+unfallstatistik.ch did not answer the runner. Anyone scanning a list of red
+runs counts that one — and stops looking at the next real finding. `unknown`
+stays red: there, nothing ran, and that belongs seen.
 
 **A red live run does not necessarily mean *our* bug.** It means the contract
 with the source has changed, or the source is down. Both belong seen; only the

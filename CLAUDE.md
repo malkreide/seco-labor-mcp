@@ -109,6 +109,38 @@ Zwei Handgriffe daraus:
 
 Der Escape-Befund ist gemessen und hängt an `tests/test_jq_filter_doku.py`.
 
+**Und am 21.12.2026 traf es das Gerüst der Gegenprobe selbst.** Sechs
+Verfälschungen sollten zeigen, dass die neuen Zusicherungen halten; fünf fielen
+wie erwartet, die sechste meldete «BLIND — der Test hat nichts bemerkt». Der
+Test hatte sehr wohl bemerkt. Er prüft zwei Fälle in einem
+`unittest.subTest`-Block, und pytest meldet einen Fehlschlag darin nicht als
+
+```
+FAILED tests/… ::test_…
+```
+
+sondern als `SUBFAILED(zustand='quelle-aus') tests/… ::…`. Mein Parser las
+Zeilen, die mit `FAILED ` beginnen, fand keine und buchte den Test als blind.
+
+Gefährlich ist das an derselben Stelle wie beim `jq`-Filter, nur eine Ebene
+höher: Die Gegenprobe ist das Werkzeug, das einen blinden Test aufdecken soll,
+und hier hätte sie einen *sehenden* Test für blind erklärt. Die nächste
+Handlung wäre gewesen, eine funktionierende Zusicherung umzubauen, bis der
+Parser zufrieden ist. Aufgefallen ist es nur, weil die Probe von Hand
+nachgestellt wurde, statt der Bilanz zu glauben.
+
+Zwei Handgriffe daraus:
+
+- **Die Zusammenfassung gegen die Namen rechnen.** `pytest` schreibt «1
+  failed» in die Schlusszeile, auch wenn kein `FAILED `-Name danebensteht.
+  Zwei Zeilen Code — Zahl aus der Zusammenfassung lesen, mit der Zahl der
+  gefundenen Namen vergleichen, bei Ungleichheit abbrechen — und das
+  Schweigen des Parsers ist von einem grünen Test unterscheidbar. Der
+  berichtigte Parser tut das.
+- **Ein «blind» ist ein Befund über die Probe, nicht über den Test.** Beide
+  enden in derselben Zeile der Bilanz. Wer sie umgekehrt liest, baut den Test
+  um, der funktioniert hat.
+
 **Am 16.12.2026 dasselbe zum dritten Mal, und diesmal hat ein Zufall
 gerettet.** Verglichen werden sollten acht Läufe der Live-Suite; der Extraktor
 las deren pytest-Ergebniszeile mit
@@ -1574,6 +1606,48 @@ fiel ein Lauf ganz aus. «Nightly» heisst hier faktisch «irgendwann am
 Folgetag»; wer am Morgen das Ergebnis der Nacht sucht, liest meistens das vom
 Vortag. Wer einen aktuellen Stand braucht, stösst den Lauf per
 `workflow_dispatch` an, statt auf den Plan zu warten.
+
+**Ein roter Lauf ohne einen einzigen Fehlschlag: die eigene Verpackung.** Am
+21.12.2026 stand der geplante Lauf 50783257480 (10:44 UTC) rot mit
+
+```
+16 passed, 11 skipped, 437 deselected in 417.86s      state=unknown
+```
+
+Gefallen ist nichts. Rot war der Job allein, weil `unfallstatistik.ch` vom
+Runner aus nicht antwortete und sich elf UVG-Tests planmässig mit der Marke
+`QUELLE-AUS` übersprangen — also genau so, wie es seit dem Umbau vom 9.9.2026
+vorgesehen ist. `classify_live_run.py` hat das richtig als «nichts
+festgestellt» eingeordnet und kein Issue angefasst; die Farbe des Laufs sagte
+das Gegenteil.
+
+Das ist dieselbe Figur wie der 403, der sich als «Label nicht gefunden»
+ausgab, und wie die als HTTP 200 verpackte Fehlerseite — nur in der
+Gegenrichtung und in unserem eigenen Workflow: Dort wird eine Störung als
+Auskunft ausgegeben, hier ein planmässiger Skip als Fehlschlag. Die Kosten
+sind gemessen: In dieser Sitzung wurden drei solche Läufe zunächst als
+Fehlschläge gezählt, bis die Logs gelesen waren.
+
+**Der stumme Upstream hat seit dem 21.12.2026 einen eigenen Zustand.**
+`quelle-aus` statt `unknown`, und nur `finding` und `unknown` färben den Job
+noch rot. Am Issue ändert das nichts: Beide stummen Zustände öffnen keines und
+schliessen keines.
+
+Was dabei **nicht** mitgewandert ist, und das ist der Punkt: `unknown` bleibt
+rot. Es fasst die vier Fälle zusammen, in denen gar nichts gelaufen ist — kein
+Report, unlesbarer Report, null Tests eingesammelt, alle Tests übersprungen —
+und der letzte ist der, aus dem dieses Skript überhaupt entstanden ist
+(`swiss-transport-mcp`, 7.8.2026: ohne Secret alle sechs Tests übersprungen,
+pytest endet mit 0). Pauschal alles Unbekannte grün zu stellen hiesse, genau
+diese Lücke wieder aufzumachen.
+
+Die Bedingung in `live.yml` zählt deshalb die **grünen** Zustände auf und nicht
+die roten: Ein künftiger fünfter Zustand ist rot, bis jemand ihn bewusst
+freigibt. Andersherum wäre er still grün. Dass beide Stellen dasselbe sagen,
+hält `test_der_workflow_nimmt_genau_diese_zustaende_aus` — samt
+Positivkontrolle, dass der Erkenner den Schritt im YAML überhaupt findet, und
+samt Formprüfung: Eine Bedingung, die anders gebaut ist, lässt den Test fallen,
+statt ihn an einem Muster vorbeilaufen zu lassen, das nichts trifft.
 
 ### pypdf — der Major 7 ist geprobt und trägt nicht
 

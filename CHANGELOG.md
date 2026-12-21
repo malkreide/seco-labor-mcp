@@ -43,6 +43,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Geändert
 
+- **Ein stummer Upstream färbt den geplanten Lauf nicht mehr rot.** Der Lauf vom
+  21.12.2026 um 10:44 UTC stand rot mit `16 passed, 11 skipped, 437 deselected`
+  — kein einziger Fehlschlag. Rot war er allein, weil `unfallstatistik.ch` vom
+  Runner aus nicht antwortete und sich elf UVG-Tests planmässig mit der Marke
+  `QUELLE-AUS` übersprangen. Die Einordnung war richtig, die Farbe des Laufs
+  sagte das Gegenteil — ein planmässiger Skip, ausgegeben als Fehlschlag. Wer
+  eine Liste roter Läufe durchsieht, zählt so einen mit und sieht beim nächsten
+  echten Befund nicht mehr hin.
+
+  `scripts/classify_live_run.py` kennt dafür neu den Zustand `quelle-aus`; rot
+  wird der Job nur noch bei `finding` und `unknown`. Am Issue ändert das
+  nichts: Beide stummen Zustände öffnen keines und schliessen keines.
+
+  **`unknown` bleibt ausdrücklich rot.** Es fasst die Fälle zusammen, in denen
+  gar nichts gelaufen ist — kein Report, unlesbarer Report, null Tests
+  eingesammelt, alle Tests übersprungen —, und der letzte ist der, aus dem
+  dieses Skript entstanden ist. Pauschal jedes Unbekannte grün zu stellen
+  hiesse, diese Lücke wieder aufzumachen. Die Bedingung in `live.yml` zählt
+  deshalb die grünen Zustände auf und nicht die roten: Ein künftiger fünfter
+  Zustand ist rot, bis ihn jemand bewusst freigibt. Dass beide Stellen
+  dasselbe sagen, hält `test_der_workflow_nimmt_genau_diese_zustaende_aus`.
+
 - **Die CKAN-Abfragen gehen direkt an `ckan.opendata.swiss` — der Apex
   verpackt eine Absage der Quelle als Erfolg.** Für den zurückgezogenen
   Zürcher Datensatz antwortete `https://opendata.swiss/api/3/action` mit
