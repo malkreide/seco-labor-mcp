@@ -123,6 +123,14 @@ class TestQuelleMussGeantwortetHaben:
             pytest.fail(f"gesundes Envelope uebersprungen: {exc}")
 
 
+# Zuerich stand bis zum 2026-12-21 in `kantone.KANTONE`. Seine Kennungen
+# wohnen seither hier und nicht dort: Sie bedienen keine Zusage des Servers
+# mehr, sondern sind der Gegenstand von
+# `test_zuerich_ist_weiterhin_zurueckgezogen`.
+ZUERICH_KENNUNG = "f2b15a2d-8d3d-413d-8d0d-e21553e997e4"
+ZUERICH_SLUG = "arbeitslose-anz"
+
+
 def _ohne_antwort_kein_befund(test):
     """Dasselbe fuer die Arbeitsmarkt-Pfade, die keinen Envelope liefern.
 
@@ -289,7 +297,7 @@ class TestLiveAPI:
     @pytest.mark.parametrize("kuerzel", sorted(kantone.KANTONE))
     @_ohne_antwort_kein_befund
     async def test_die_gepinnten_kantone_existieren_noch(self, kuerzel):
-        """Vier Kantone, vier Kennungen — jede gegen die echte Quelle.
+        """Drei Kantone, drei Kennungen — jede gegen die echte Quelle.
 
         Derselbe Mechanismus wie fuer die nationale Reihe: verschwindet ein
         kantonaler Datensatz oder verliert er seine CSV-Ressource, ist das hier
@@ -318,61 +326,63 @@ class TestLiveAPI:
         assert "CSV" in formate, f"{kuerzel} fuehrt keine CSV mehr: {sorted(formate)}"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("art", "kennung"),
+        [("Kennung", ZUERICH_KENNUNG), ("Slug", ZUERICH_SLUG)],
+    )
     @_ohne_antwort_kein_befund
-    async def test_der_slug_ist_fuer_zh_ein_weg_zurueck(self):
-        """Gemessen am 13.12.2026: Er ist keiner — und der Test wacht weiter.
+    async def test_zuerich_ist_weiterhin_zurueckgezogen(self, art, kennung):
+        """Gruen, solange Zuerich weg ist — rot, sobald die Reihe wiederkommt.
 
-        Seit dem 11.12.2026 antwortet opendata.swiss auf `package_show` fuer
-        `f2b15a2d-8d3d-413d-8d0d-e21553e997e4` (ZH) mit HTTP 200 und der
-        CKAN-Weboberflaeche statt mit JSON (#108). Offen war, ob der Datensatz
-        weg ist oder nur unter dieser Kennung nicht mehr auffindbar. CKAN nimmt
-        unter `id` beides, UUID **und** Namen, also war der hinterlegte Slug
-        der naheliegende zweite Weg.
+        Bis zum 2026-12-21 stand ZH in `kantone.KANTONE`, und die Live-Suite
+        fiel seit dem 11.12.2026 ueber ihn: neun Laeufe, immer dieselben drei
+        Tests. Gemessen am 2026-12-21, und zwar an **beiden** Hosts, weil die
+        beiden verschiedene Antworten geben:
 
-        Im Lauf 49137677649 standen beide Wege nebeneinander, und beide gaben
-        dieselbe Art Antwort: die UUID mit HTTP 200, `text/html` und 10'830
-        Byte, der Slug `arbeitslose-anz` mit HTTP 200, `text/html` und 10'579
-        Byte. Der Slug verhaelt sich also nicht besser als die UUID; umbenannt
-        oder umgezogen ist der Datensatz nicht — jedenfalls nicht so, dass sein
-        hinterlegter Name ihn wiederfaende.
+        * `ckan.opendata.swiss` — die gepinnte Kennung mit **HTTP 403**
+          («Access denied: User  not authorized to read package …»), der Slug
+          `arbeitslose-anz` mit **HTTP 404** («Not found»). Der Datensatz
+          existiert also noch und ist nur nicht mehr oeffentlich lesbar;
+          zurueckgezogen, nicht umgezogen.
+        * `opendata.swiss` (die gepinnte Basis) — beide mit **HTTP 200** und
+          `text/html`, 10'830 Byte fuer die Kennung und 10'579 fuer den Slug.
+          Welche Seite das ist, war bis dahin offen; gemessen ist es der
+          `<title>` **«Fehler 403 |»** bzw. **«Fehler 404 |»**. Die 251 Byte
+          Unterschied sind der Unterschied zwischen den beiden Fehlerseiten,
+          und der Apex-Host verpackt damit eine Absage der Quelle als
+          erfolgreiche Antwort.
 
-        **Warum der Test trotzdem bleibt.** Er ist der einzige, der den
-        Rueckweg beobachtet. Er wird gruen, sobald der Slug wieder JSON
-        liefert, und faellt mit der *neuen* Kennung in der Meldung, falls der
-        Datensatz unter dem alten Namen, aber unter neuer UUID wieder
-        auftaucht — dann ist das Nachziehen eine Minute Arbeit. Die beiden
-        parametrisierten ZH-Faelle sagen demgegenueber nur, dass die gepinnte
-        Kennung nicht antwortet.
+        Einen Nachfolger gibt es nicht: `package_search` nach «arbeitslos OR
+        arbeitslosigkeit OR stellensuchende» traf in 22 der 23 Zuercher
+        Organisationen nichts und in der 23. ein COVID-Monitoring, bei 37
+        Treffern portalweit als Positivkontrolle.
 
-        **Was die Messung nicht hergibt: welche Seite da kommt.** Die beiden
-        Koerper sind 251 Byte verschieden lang; das Portal liefert also keine
-        statische Sperrseite, sondern etwas, das von der Kennung abhaengt. Ob
-        das die Datensatzseite selbst ist oder eine Fehlerseite mit
-        eingebetteter Kennung, ist offen — der Auszug in der Meldung ist
-        begrenzt und zeigt bei beiden nur den identischen Seitenkopf.
-
-        Die Gegenkontrolle steht im selben Lauf: FR, TG und ZG laufen gruen,
-        25 von 28 Tests bestanden. Ein gleichzeitiger Treffer ist das, was ein
-        «nicht gefunden» erst zur Messung macht. Aus dem Container, in dem
-        diese Probe entstand, war sie nicht zu bekommen: Dort antwortet der
-        Rand des Portals auf jede Anfrage mit einem nginx-403, bei
-        unbeschraenktem Netzzugang, ohne `[agent-proxy]`-Zeilen und mit
-        gruener Positivkontrolle. Der Runner ist der einzige Standpunkt, der
-        eine Antwort bekommt.
+        **Warum der Test bleibt, obwohl ZH weg ist.** Er ist die einzige
+        Stelle, die den Rueckweg beobachtet. Taucht der Datensatz wieder auf —
+        unter derselben Kennung oder unter demselben Namen mit neuer UUID —,
+        faellt dieser Test, und das Wiedereintragen ist eine Minute Arbeit: Der
+        Adapter `parse_zh` und sein Registereintrag stehen in der Historie.
+        Die Zusicherung ist bewusst schwach formuliert: Sie verlangt nur, dass
+        **kein lesbarer Datensatz** zurueckkommt, und traegt damit beide
+        gemessenen Formen — die ehrliche 4xx-Antwort des CKAN-Hosts und die
+        als 200 verpackte Fehlerseite des Apex.
         """
-        reihe = kantone.KANTONE["ZH"]
-        assert reihe.slug, "ZH fuehrt keinen Slug"
-        paket = await _ckan_get_dataset(reihe.slug)
-        assert paket.get("success") is True, f"CKAN meldet keinen Erfolg: {paket!r}"
-        ds = paket["result"]
-        assert ds.get("name") == reihe.slug, f"Name weicht ab: {ds.get('name')!r}"
-        assert ds["id"] == reihe.ckan_id, (
-            f"Der Slug `{reihe.slug}` fuehrt auf die Kennung {ds['id']} und "
-            f"nicht auf die gepinnte {reihe.ckan_id} — der Datensatz ist "
-            "umgezogen, und das hier ist die neue Kennung."
+        with pytest.raises((UpstreamSchemaError, httpx.HTTPStatusError)) as exc:
+            await _ckan_get_dataset(kennung)
+        meldung = str(exc.value)
+        assert kennung in meldung, (
+            f"Die Meldung nennt die {art} {kennung!r} nicht und ist damit nicht "
+            f"nachpruefbar: {meldung[:300]}"
         )
-        formate = {(r.get("format") or "").upper() for r in ds.get("resources", [])}
-        assert "CSV" in formate, f"ZH fuehrt ueber den Slug keine CSV: {sorted(formate)}"
+        if isinstance(exc.value, httpx.HTTPStatusError):
+            assert exc.value.response.status_code in (403, 404), (
+                f"{art}: HTTP {exc.value.response.status_code} statt 403 oder 404 — "
+                "die Quelle sagt etwas Neues"
+            )
+        else:
+            assert "text/html" in meldung, (
+                f"{art}: 2xx ohne JSON, aber nicht die gemessene HTML-Seite: {meldung[:300]}"
+            )
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("kuerzel", sorted(kantone.KANTONE))

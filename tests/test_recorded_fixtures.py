@@ -80,6 +80,23 @@ def test_jede_fixture_steht_in_der_provenance():
     assert not fehlend, f"ohne Eintrag in PROVENANCE.md: {fehlend}"
 
 
+def test_jeder_provenance_block_hat_eine_fixture():
+    """Die Gegenrichtung — und sie fehlte, bis sie gebraucht wurde.
+
+    Der Test darueber faengt eine Datei ohne Eintrag. Ein Eintrag ohne Datei
+    fiel niemandem auf: Am 2026-12-21 entfiel `kanton_zh.csv` mit dem
+    Zuercher Adapter, und ohne diese Zusicherung haette der Nachweis weiter
+    eine Aufzeichnung beschrieben, die es nicht mehr gibt — samt Pruefsumme,
+    die niemand mehr nachrechnen kann. Dieselbe Klasse wie ein Register mit
+    einem Kanton, den kein Adapter liest.
+    """
+    text = provenance()
+    bloecke = set(re.findall(r"^## `([^`]+)`", text, flags=re.MULTILINE))
+    assert bloecke, "PROVENANCE.md nennt gar keine Bloecke — Erkenner greift nicht"
+    verwaist = sorted(bloecke - set(recorded_names()))
+    assert not verwaist, f"Bloecke in PROVENANCE.md ohne Datei in tests/fixtures/: {verwaist}"
+
+
 def test_jeder_endpunkt_hat_eine_aufzeichnung():
     """Bewacht die Regel selbst: eine aufgezeichnete Antwort je externem Endpunkt."""
     fehlend = sorted(set(ENDPUNKTE.values()) - set(recorded_names()))
@@ -782,14 +799,13 @@ async def test_eine_formaenderung_der_tabelle_wird_gemeldet():
 
 
 # --------------------------------------------------------------------------
-# Die kantonale Schicht: vier Kantone, vier Schemata
+# Die kantonale Schicht: drei Kantone, drei Schemata
 # --------------------------------------------------------------------------
 
 KANTONS_FIXTURES = {
     "TG": "kanton_tg.csv",
     "FR": "kanton_fr.csv",
     "ZG": "kanton_zg.csv",
-    "ZH": "kanton_zh.csv",
 }
 
 
@@ -810,7 +826,7 @@ def test_jeder_kanton_hat_eine_aufzeichnung(kuerzel):
 
 @pytest.mark.parametrize("kuerzel", sorted(KANTONS_FIXTURES))
 def test_jeder_adapter_liest_seine_aufzeichnung(kuerzel):
-    """Vier Schemata, vier Adapter — jeder gegen die echte Antwort seines Kantons."""
+    """Drei Schemata, drei Adapter — jeder gegen die echte Antwort seines Kantons."""
     daten = _kantonsdaten(kuerzel)
     assert daten["kanton"] == kuerzel
     assert daten["granularitaet"] == kantone.KANTONE[kuerzel].granularitaet
@@ -837,30 +853,6 @@ def test_ein_umbenanntes_feld_wird_gemeldet(kuerzel):
             kantone.parse_zg(kaputt, reihe, None)
         else:
             kantone.PARSER[kuerzel](kaputt, reihe)
-
-
-def test_zuerich_trennt_gemeinden_von_bezirken():
-    """Der Fund, den erst die echte Antwort gezeigt hat.
-
-    «Zürich - ganzer Kanton», «Bezirk Horgen» und «Region Glattal» stehen in
-    derselben Spalte wie die Gemeinden. Eine nach Grösse sortierte Liste
-    stellt dann den Kantonswert an die Spitze der «grössten Gemeinden».
-    Unterschieden werden sie an `BFS_NR`: Aggregate tragen 0.
-    """
-    daten = _kantonsdaten("ZH")
-    jahr = sorted(daten["nach_gemeinde"])[-1]
-    gemeinden = daten["nach_gemeinde"][jahr]
-    aggregate = daten["aggregate"][jahr]
-    assert any("ganzer Kanton" in g for g in aggregate), "der Kantonswert gehört zu den Aggregaten"
-    assert not any("Bezirk" in g or "Region" in g for g in gemeinden), (
-        f"Aggregate unter den Gemeinden: {[g for g in gemeinden if 'Bezirk' in g]}"
-    )
-    kantonswert = next(w for g, w in aggregate.items() if "ganzer Kanton" in g)
-    groesste = max(gemeinden.values())
-    assert kantonswert > groesste, (
-        "der Kantonswert muss über der grössten Gemeinde liegen — sonst ist die "
-        "Trennung nicht die, für die sie gehalten wird"
-    )
 
 
 def test_freiburg_fuehrt_die_schweizer_zeile_mit():
@@ -904,7 +896,10 @@ def test_thurgau_fuehrt_die_jugend_als_anzahl():
 def test_das_register_nennt_genau_die_kantone_mit_daten():
     """Die Teilabdeckung steht im Register, nicht in einem Kommentar."""
     assert set(kantone.KANTONE) == set(KANTONS_FIXTURES)
-    assert len(kantone.KANTONE) < 26, "vier von 26 — keine gesamtschweizerische Abdeckung"
+    assert len(kantone.KANTONE) < kantone.KANTONE_SCHWEIZ, (
+        f"{len(kantone.KANTONE)} von {kantone.KANTONE_SCHWEIZ} — keine "
+        "gesamtschweizerische Abdeckung"
+    )
     for kuerzel, reihe in kantone.KANTONE.items():
         assert kuerzel in CANTON_CODES
         assert reihe.granularitaet in ("monatlich", "jaehrlich")
@@ -1142,7 +1137,13 @@ async def test_die_uebersicht_liefert_kantonale_zahlen(kuerzel, monkeypatch):
 
 @respx.mock
 async def test_ein_kanton_ohne_reihe_bekommt_weiter_eine_absage():
-    """22 Kantone publizieren nicht — und bekommen keine fremde Zahl."""
+    """Die Kantone ohne Reihe bekommen keine fremde Zahl.
+
+    Hier stand «22 Kantone publizieren nicht». Am 2026-12-21 fiel ZH weg, und
+    damit war die Zahl falsch, ohne dass etwas rot wurde — eine geschriebene
+    Zahl neben einem lebenden Register. Gerechnet wird sie jetzt dort, wo sie
+    hingehoert: in `test_die_absage_rechnet_die_kantonszahlen`.
+    """
     daten = json.loads(
         await seco_get_unemployment_overview(
             UnemploymentInput(canton="BE", response_format=ResponseFormat.JSON)
@@ -1153,6 +1154,40 @@ async def test_ein_kanton_ohne_reihe_bekommt_weiter_eine_absage():
     text = await seco_get_unemployment_overview(UnemploymentInput(canton="BE"))
     assert "keine Daten" in text
     assert not re.search(r"\d['’]\d", text), f"Zahl in der Absage: {text[:300]}"
+
+
+@respx.mock
+async def test_die_absage_rechnet_die_kantonszahlen():
+    """Die Zahlen der Absage folgen dem Register, in beide Richtungen.
+
+    Am 2026-12-21 fiel ZH aus `KANTONE`, und «Vier Kantone tun es, 22 nicht»
+    stand an vier Stellen weiter. Vier Behauptungen, die mit dem Register
+    nichts mehr zu tun hatten, und kein Test fiel: Geschrieben stimmt eine Zahl
+    immer mit sich selbst ueberein.
+
+    Geprueft wird deshalb nicht, dass dort «drei» und «23» steht, sondern dass
+    dort steht, was sich aus `KANTONE` ergibt. Ein Register mit einem Kanton
+    mehr zieht die Antwort mit; eine Antwort mit einer festen Zahl faellt.
+    """
+    markdown = await seco_get_unemployment_overview(UnemploymentInput(canton="BE"))
+    json_text = await seco_get_unemployment_overview(
+        UnemploymentInput(canton="BE", response_format=ResponseFormat.JSON)
+    )
+    mit = len(kantone.KANTONE)
+    ohne = kantone.KANTONE_SCHWEIZ - mit
+    wort = kantone.zahlwort(mit, gross=True)
+    assert f"{wort} Kantone publizieren:" in markdown, (
+        f"Die Markdown-Absage nennt nicht «{wort} Kantone publizieren:»: {markdown[:400]}"
+    )
+    assert f"{wort} Kantone tun es, {ohne} nicht." in json.loads(json_text)["reason"], (
+        f"Die JSON-Absage nennt nicht «{wort} Kantone tun es, {ohne} nicht.»: "
+        f"{json.loads(json_text)['reason']}"
+    )
+    # Die Gegenrichtung: kein Zahlwort eines anderen Bestandes steht daneben.
+    for falsch in {kantone.zahlwort(n, gross=True) for n in range(2, 8)} - {wort}:
+        assert f"{falsch} Kantone" not in markdown, (
+            f"«{falsch} Kantone» steht in der Absage, das Register fuehrt {mit}"
+        )
 
 
 @respx.mock
@@ -1192,14 +1227,27 @@ async def test_zug_liefert_eine_quote_und_nennt_sie_so(monkeypatch):
 
 
 async def test_ein_kanton_mit_reihe_aber_ohne_alter_sagt_das_auch():
-    """Zürich publiziert Arbeitslose, aber nicht nach Alter — ein dritter Fall.
+    """Freiburg publiziert Arbeitslose, aber nicht nach Alter — ein dritter Fall.
 
     Ihn wie «keine Quelle» zu beantworten schickte jemanden zu amstat.ch, der
     zwei Zeilen weiter eine kantonale Reihe bekommen hätte.
+
+    Bis zum 2026-12-21 stand hier ZH. Mit dem Wegfall des Kantons waere der
+    Test nicht rot geworden, sondern **gegenstandslos**: ZH faellt seither in
+    den ersten Fall, und die Zusicherung haette weiter geprueft, was sie prueft
+    — nur eben an einem Kanton, der den dritten Fall nicht mehr bildet. FR ist
+    der Kanton, der ihn jetzt bildet, und der Test prueft das mit: Er verlangt
+    einen Kanton aus `KANTONE`, der nicht in `JUGEND_KANTONE` steht.
     """
+    dritter_fall = sorted(set(kantone.KANTONE) - set(_server_mod.JUGEND_KANTONE))
+    assert dritter_fall == ["FR"], (
+        f"Den dritten Fall bilden jetzt {dritter_fall} — der Test prueft FR. "
+        "Ist FR nicht mehr dabei, ist er gegenstandslos und gehoert umgehaengt "
+        "oder entfernt."
+    )
     daten = json.loads(
         await seco_get_youth_unemployment(
-            YouthUnemploymentInput(canton="ZH", response_format=ResponseFormat.JSON)
+            YouthUnemploymentInput(canton="FR", response_format=ResponseFormat.JSON)
         )
     )
     assert daten["data_available"] is False

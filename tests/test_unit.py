@@ -7,6 +7,7 @@ Live tests live in tests/test_live.py and are skipped unless --run-live.
 
 import asyncio
 import json
+import re
 import time
 
 import httpx
@@ -436,13 +437,30 @@ class TestYouthUnemployment:
     @pytest.mark.asyncio
     @respx.mock
     async def test_youth_canton_zh(self):
+        """ZH bekommt seit dem 2026-12-21 die Absage des *ersten* Falls.
+
+        Hier stand `assert "Zürich" in result or "ZH" in result`. Die Zeile
+        bestand in jedem der drei Faelle, die das Werkzeug unterscheidet, und
+        als ZH vom dritten in den ersten wechselte, blieb sie gruen, ohne dass
+        sie je etwas davon geprueft haette. Gemessen wird jetzt der Fall:
+        keine Reihe des Kantons mehr, also die nationale Absage — und keine
+        Zahl darin, denn eine Zahl in einer Absage wird als Zahl zitiert.
+        """
         respx.get(f"{CKAN_BASE}/package_search").mock(
             return_value=httpx.Response(200, json=MOCK_CKAN_SEARCH_RESPONSE)
         )
         inp = YouthUnemploymentInput(canton="ZH")
         result = await seco_get_youth_unemployment(inp)
 
-        assert "Zürich" in result or "ZH" in result
+        assert "Kanton Zürich (ZH)" in result, result[:300]
+        assert "National keine Zahlen verfügbar" in result, (
+            f"ZH fuehrt keine Reihe mehr — erwartet ist die nationale Absage: {result[:300]}"
+        )
+        assert "keine Aufschlüsselung nach Altersklasse" not in result, (
+            "das ist die Absage des dritten Falls; die gilt seit dem Wegfall von ZH "
+            "nur noch fuer Kantone mit Reihe"
+        )
+        assert not re.search(r"\d['’]\d", result), f"Zahl in der Absage: {result[:300]}"
 
     @pytest.mark.asyncio
     async def test_youth_invalid_canton(self):

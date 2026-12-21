@@ -1307,7 +1307,8 @@ def _keine_kantonale_reihe(kanton: str, format_: ResponseFormat) -> str:
                 "reason": (
                     f"Der Kanton {kanton} publiziert seine Arbeitslosenzahlen nicht "
                     "maschinenlesbar (geprüft 2026-08-15 über den Gesamtbestand von "
-                    "opendata.swiss). Vier Kantone tun es, 22 nicht."
+                    f"opendata.swiss). {kantone.zahlwort(len(kantone.KANTONE), True)} "
+                    f"Kantone tun es, {kantone.KANTONE_SCHWEIZ - len(kantone.KANTONE)} nicht."
                 ),
                 "cantons_with_data": {
                     k: {
@@ -1332,7 +1333,7 @@ def _keine_kantonale_reihe(kanton: str, format_: ResponseFormat) -> str:
             "Zahl aus einem anderen Kanton oder eine national aggregierte an dieser",
             "Stelle wäre als Zahl dieses Kantons zu lesen und damit falsch.",
             "",
-            f"**Vier Kantone publizieren:** {mit_reihe}.",
+            f"**{kantone.zahlwort(len(kantone.KANTONE), True)} Kantone publizieren:** {mit_reihe}.",
             "Für sie liefert dieses Werkzeug echte Werte.",
             "",
             "Die nationale Jahresreihe liefert dieses Werkzeug ohne `canton`.",
@@ -1345,8 +1346,7 @@ def _keine_kantonale_reihe(kanton: str, format_: ResponseFormat) -> str:
 
 # Die beiden Kantone, deren Reihe die Altersklasse 15–24 fuehrt. Getrennt von
 # `kantone.KANTONE`, weil «publiziert Arbeitslosenzahlen» und «schluesselt nach
-# Alter auf» zwei verschiedene Zusagen sind: FR und ZH tun das erste, nicht das
-# zweite.
+# Alter auf» zwei verschiedene Zusagen sind: FR tut das erste, nicht das zweite.
 JUGEND_KANTONE = ("TG", "ZG")
 
 
@@ -1447,55 +1447,19 @@ async def _kantonale_jugend(kanton: str, params: YouthUnemploymentInput) -> str:
 async def _kantonale_uebersicht(kanton: str, params: UnemploymentInput) -> str:
     """Die Antwort für einen Kanton, der seine Reihe publiziert.
 
-    Jede Antwort nennt **Granularität und Gebietsebene**, weil sie sich je
-    Kanton unterscheiden: TG, FR und ZG liefern Monatswerte für den Kanton, ZH
-    Jahreswerte je Gemeinde. Ohne diese Angabe läse sich eine Zürcher
-    Gemeindezahl wie ein Kantonsmonat.
+    Jede Antwort nennt **Granularität und Gebietsebene**. Seit ZH am
+    2026-12-21 wegfiel, führen alle drei verbliebenen Kantone Monatswerte für
+    den Kanton, die Angabe unterscheidet also gerade nichts. Sie bleibt
+    trotzdem stehen: Zürich lieferte Jahreswerte je Gemeinde, und ohne die
+    Angabe las sich eine Gemeindezahl wie ein Kantonsmonat. Der nächste
+    Kanton, der dazukommt, kann wieder eine andere Ebene führen — eine
+    Angabe, die erst mit ihm zurückkäme, fehlte genau dann.
     """
     reihe = kantone.KANTONE[kanton]
     daten = await _kantonsreihe(kanton)
     name = CANTON_CODES.get(kanton, kanton)
 
-    if kanton == "ZH":
-        jahre = sorted(daten["nach_gemeinde"])
-        jahr = str(params.year) if params.year else jahre[-1]
-        if jahr not in daten["nach_gemeinde"]:
-            jahr = jahre[-1]
-        gemeinden = daten["nach_gemeinde"][jahr]
-        aggregate = daten["aggregate"].get(jahr, {})
-        # Der Kantonswert steht in derselben Spalte wie die Gemeinden und wird
-        # deshalb eigens herausgehoben — in einer nach Groesse sortierten
-        # Gemeindeliste stuende er sonst als groesste «Gemeinde» obenan.
-        kantonswert = next(
-            (w for g, w in aggregate.items() if "ganzer Kanton" in g),
-            None,
-        )
-        groesste = sorted(gemeinden.items(), key=lambda kv: -kv[1])[:10]
-        kopf = {
-            "canton": kanton,
-            "granularity": "annual",
-            "level": "Gemeinde",
-            "period": jahr,
-            "cantonal_total": kantonswert,
-            "municipalities": len(gemeinden),
-            "largest_municipalities": dict(groesste),
-            "aggregates_available": sorted(aggregate),
-        }
-        markdown = [
-            f"## Arbeitslose Kanton {name} — {jahr}\n",
-            f"*Jahreswerte, {len(gemeinden)} Gemeinden. Keine Monatswerte in dieser Quelle.*\n",
-            f"**Kanton gesamt: {_fmt_number(kantonswert)}**\n" if kantonswert is not None else "",
-            "| Gemeinde | Arbeitslose |",
-            "|---|---|",
-            *[f"| {g} | {_fmt_number(w)} |" for g, w in groesste],
-            "",
-            "> Bezirke und Regionen stehen in der Quelle in derselben Spalte wie die",
-            "> Gemeinden; sie sind hier herausgerechnet. Eine Liste, die sie mischt,",
-            "> zeigt den Kanton als grösste Gemeinde.",
-            "",
-            f"Reihe verfügbar: {jahre[0]}–{jahre[-1]}.",
-        ]
-    elif kanton == "FR":
+    if kanton == "FR":
         perioden = sorted(daten["nach_gebiet"])
         p = perioden[-1]
         werte = daten["nach_gebiet"][p]
@@ -1586,7 +1550,8 @@ async def _kantonale_uebersicht(kanton: str, params: UnemploymentInput) -> str:
     kopf["dataset_modified"] = daten["dataset_modified"]
     kopf["note"] = reihe.hinweis
     kopf["not_comparable_across_cantons"] = (
-        "Die vier kantonalen Reihen haben verschiedene Zeitachsen und "
+        f"Die {kantone.zahlwort(len(kantone.KANTONE))} kantonalen Reihen haben "
+        "verschiedene Zeitachsen und "
         "Gebietsebenen. Sie ergeben addiert keine Schweizer Zahl."
     )
     if params.response_format == ResponseFormat.JSON:

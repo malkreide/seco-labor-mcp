@@ -45,6 +45,28 @@ _CRON = re.compile(r"Stunden nach `(?P<cron>[\d*/, ]+)`")
 _SPANNE = re.compile(r"zwischen\s+(?P<min>\d+,\d+) und (?P<max>\d+,\d+) Stunden")
 _ANSTIEG = re.compile(r"\((?P<von>\d+,\d+) → (?P<bis>\d+,\d+) h\)")
 
+# Tests, die der Abschnitt nennt und die es nicht mehr gibt.
+#
+# Prosa ueber einen vergangenen Tag laesst sich nicht nachziehen, ohne falsch
+# zu werden: «Gefallen sind genau die drei Zuercher Tests» beschreibt den
+# 16.12.2026, und an diesem Tag hiess einer von ihnen so. Ein Gate, das solche
+# Namen gegen die *heutige* Suite rechnet, verlangt genau die Aenderung, vor
+# der der Absatz «zwei Arten von Zahl» in `CLAUDE.md` warnt — es meldet sich
+# als roter Test, also dort, wo man am ehesten den Text nachzieht statt die
+# Messung. Genau das ist am 2026-12-21 passiert.
+#
+# Ein Eintrag ist deshalb kein Freibrief, sondern eine datierte Abmeldung mit
+# Nachfolger, und `test_jeder_abgemeldete_test_hat_einen_nachfolger` prueft
+# beide Haelften. Eine blosse *Umbenennung* kommt hier nicht durch: Der alte
+# Name fehlte dann ebenso, aber es gaebe keinen Nachfolger zu nennen, der die
+# Zusicherung des alten weiterfuehrt.
+_ABGEMELDET = {
+    "test_der_slug_ist_fuer_zh_ein_weg_zurueck": (
+        "2026-12-21",
+        "test_zuerich_ist_weiterhin_zurueckgezogen",
+    ),
+}
+
 
 def _md() -> str:
     return _CLAUDE_MD.read_text(encoding="utf-8")
@@ -121,10 +143,35 @@ def test_die_genannten_tests_gibt_es_noch() -> None:
         "traf es auch drei Tests, die am 14.12. noch bestanden hatten"
     )
     assert genannt, "keine Testnamen im Abschnitt gefunden — Erkenner pruefen"
-    fehlend = [n for n in genannt if n not in vorhanden]
+    fehlend = [n for n in genannt if n not in vorhanden and n not in _ABGEMELDET]
     assert not fehlend, (
-        f"der Abschnitt nennt Tests, die es in tests/test_live.py nicht mehr gibt: {fehlend}"
+        f"der Abschnitt nennt Tests, die es in tests/test_live.py nicht mehr gibt: "
+        f"{fehlend}. Ist der Test umbenannt, gehoert der Abschnitt nachgezogen; "
+        f"ist er entfallen, weil sein Befund erledigt ist, gehoert er mit "
+        f"Nachfolger in `_ABGEMELDET` — und der Abschnitt bleibt, wie er ist."
     )
+
+
+def test_jeder_abgemeldete_test_hat_einen_nachfolger() -> None:
+    """Die Abmeldung ist eine Zusicherung und keine Ausnahme.
+
+    Zwei Haelften: Der abgemeldete Name darf wirklich nicht mehr dastehen —
+    sonst ist der Eintrag Altlast und das Gate um einen Namen schwaecher —,
+    und der benannte Nachfolger muss dastehen. Ohne die zweite Haelfte waere
+    `_ABGEMELDET` eine Liste, auf die man schreibt, was gerade stoert.
+    """
+    vorhanden = set(re.findall(r"def (test_\w+)\(", _LIVE.read_text(encoding="utf-8")))
+    assert vorhanden, "keine Tests in tests/test_live.py gefunden — Erkenner pruefen"
+    for name, (tag, nachfolger) in _ABGEMELDET.items():
+        assert name not in vorhanden, (
+            f"{name} steht wieder in tests/test_live.py — die Abmeldung vom {tag} "
+            "ist gegenstandslos und gehoert aus `_ABGEMELDET` entfernt"
+        )
+        assert nachfolger in vorhanden, (
+            f"{name} ist am {tag} abgemeldet worden, aber sein Nachfolger "
+            f"{nachfolger} steht nicht in tests/test_live.py — dann ist die "
+            "Zusicherung ersatzlos weg"
+        )
 
 
 def test_die_uvg_zahl_stimmt_mit_der_suite_ueberein() -> None:
