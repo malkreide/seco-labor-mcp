@@ -168,6 +168,61 @@ Zwei Handgriffe daraus:
   schreibt nur, was es zu schreiben gibt. Ein Muster, das jeden Teil verlangt,
   misst nicht die Ausgabe, sondern den einen Lauf, an dem es geschrieben wurde.
 
+**Und am 21.12.2026 traf ein Filter den Quelltext statt der Ausgabe.** Gelesen
+werden sollte, was der Issue-Schritt des Live-Laufs 50803204448 getan hat. Der
+Filter suchte im ganzen Job-Log nach «geoeffnet», «geschlossen»,
+«aktualisiert» und «nichts geaendert» und meldete zwei Treffer, darunter
+diesen:
+
+```
+  core.warning(`Live-Suite nicht ausgewertet: ${reason}. Am Issue wurde nichts geaendert.`);
+```
+
+Das ist keine Ausgabe, sondern Programmtext. Der Runner schreibt den
+`script:`-Körper eines `actions/github-script`-Schritts in dessen
+Gruppenblock — hier die Zeilen 471 bis 633 von 667 —, und beide Treffer lagen
+darin, in 492 und 511. Gedruckt hat der Schritt **null** Zeilen. Der Filter
+fand also zwei Belege in einem Schritt, der schwieg.
+
+**Gefährlich ist die Richtung.** Ein Muster, das nichts trifft, fällt
+irgendwann auf; eines, das den eigenen Quelltext trifft, bestätigt jeden
+Zweig, der im Skript überhaupt vorkommt, und zwar mit dessen eigenen Worten.
+Der Treffer stammte hier aus dem Zweig für `unknown` und `quelle-aus`, während
+der Lauf `state=clear` meldete — er kann nicht gelaufen sein. Gelesen hätte
+sich die Zeile trotzdem wie die Auskunft des Schritts.
+
+**Beide Formen stehen nebeneinander, und sie sind messbar unterschieden.** Im
+roten Lauf 50783257480 desselben Tages ist der Zweig wirklich gelaufen. Dort
+steht derselbe Quelltext in Zeile 573, im Block 538 bis 695, und die Ausgabe
+dahinter in Zeile 696:
+
+```
+##[warning]Live-Suite nicht ausgewertet: 11 von 27 Test(s) haben ihre Quelle
+nicht erreicht … Am Issue wurde nichts geaendert.
+```
+
+Das Stichwort steht in beiden. Unterschieden sind sie an zwei Stellen: am
+Präfix `##[warning]` und daran, dass im Quelltext `${reason}` uneingesetzt
+steht, in der Ausgabe aber die Begründung.
+
+Zwei Handgriffe daraus:
+
+- **Den Schritt eingrenzen, bevor im Log gesucht wird.** `##[group]` und
+  `##[endgroup]` trennen den Quelltext eines Schritts von seiner Ausgabe; ein
+  Stichwort ohne diese Grenze sucht in beidem. Dieselbe Lehre wie «nicht durch
+  `jq` hindurch nach Zeichenketten greifen», nur ist die fremde Kodierung hier
+  das Programm selbst. Aufgefallen ist es nur, weil die Gruppenmarken als
+  Kontrolle mitgelesen wurden — und die gab es, weil der erste Versuch, den
+  Block zu schneiden, selbst danebenlag und die Nachbarschritte mitnahm.
+- **Null Ausgabezeilen sind eine Auskunft.** Dass der Schritt nichts druckte,
+  ist der Beweis, dass die Treffer nicht von ihm stammen konnten. Ohne diese
+  Zahl bleiben zwei Zeilen stehen, die aussehen wie ein Ergebnis.
+
+Was **nicht** gemessen ist, wie weit das trägt. Belegt ist der Gruppenblock für
+`github-script` und für `run:` — dort stehen die Kommandozeilen, im selben Log
+die Zeilen 452 bis 460. Ob jeder Schritttyp seinen Körper so ausschreibt, sagt
+das nicht. Der Fund hängt an `tests/test_log_filter_doku.py`.
+
 Die Nebenwirkung von `git push origin --delete` ist gemessen und hängt an
 `tests/test_prune_doku.py`; der Absatz zum Prune-Fund weiter unten nennt
 denselben Fall von seiner Seite aus.
