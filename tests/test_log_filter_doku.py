@@ -77,6 +77,12 @@ _LAUF_UNKNOWN = [
 # Genau die Stichwoerter des Aufrufs, der danebengriff.
 _STICHWOERTER = ("geoeffnet", "geschlossen", "aktualisiert", "nichts geaendert")
 
+# Die Stuecke, die der Absatz nennen muss. Jedes davon wird mit einem blossen
+# `in rumpf` geprueft, und das traegt nur, solange es dort GENAU EINMAL steht —
+# sonst haelt die Zusicherung weiter, wenn eine Stelle wegfaellt. Gehalten wird
+# das von `test_jedes_genannte_stueck_steht_genau_einmal_im_absatz`.
+_GENANNT = ("50803204448", "50783257480", "null", "zwei Treffer")
+
 
 def _naiv(zeilen: list[str]) -> list[str]:
     """Der Filter von damals: Stichwort, ganzes Log, keine Grenze."""
@@ -193,10 +199,9 @@ def test_der_zweig_konnte_im_gruenen_lauf_nicht_laufen() -> None:
     assert "clear" not in zustaende
 
 
-def test_der_absatz_nennt_beide_laeufe_und_beide_marken() -> None:
-    """Die Zahlen und Merkmale des Absatzes gegen das, was hier gemessen ist."""
+def _absatz_rumpf() -> str:
+    """Den Rumpf des Absatzes aus CLAUDE.md holen — mit Kontrolle, dass er da ist."""
     text = " ".join(_CLAUDE_MD.read_text(encoding="utf-8").split())
-
     absatz = re.search(
         r"\*\*Und am 21\.12\.2026 traf ein Filter den Quelltext statt der "
         r"Ausgabe\.\*\*(?P<rumpf>.*?)Der Fund hängt an "
@@ -204,13 +209,17 @@ def test_der_absatz_nennt_beide_laeufe_und_beide_marken() -> None:
         text,
     )
     assert absatz, "Der Absatz steht nicht mehr in der gelesenen Form."
-    rumpf = absatz["rumpf"]
+    return absatz["rumpf"]
 
-    for stueck in ("50803204448", "50783257480", "null"):
+
+def test_der_absatz_nennt_beide_laeufe_und_beide_marken() -> None:
+    """Die Zahlen und Merkmale des Absatzes gegen das, was hier gemessen ist."""
+    rumpf = _absatz_rumpf()
+
+    for stueck in _GENANNT:
         assert stueck in rumpf, f"Der Absatz nennt «{stueck}» nicht mehr."
 
-    # Die Zahl der Treffer steht als Wort da und muss zu der gemessenen passen.
-    assert "zwei Treffer" in rumpf, "Der Absatz nennt die Zahl der Treffer nicht mehr."
+    # «zwei Treffer» steht als Wort da und muss zu der gemessenen Zahl passen.
     assert len(_naiv(_LAUF_CLEAR)) == 2
 
     # Die beiden Marken nicht bloss irgendwo im Absatz suchen: Das Praefix
@@ -235,3 +244,23 @@ def test_der_absatz_nennt_beide_laeufe_und_beide_marken() -> None:
         "Merkmal die Formen nicht."
     )
     assert marken["vorlage"] not in ausgabe[0]
+
+
+def test_jedes_genannte_stueck_steht_genau_einmal_im_absatz() -> None:
+    """Eine Nadel, die zweimal im Heuhaufen liegt, ist nicht zu widerlegen.
+
+    Genau daran ist die erste Fassung des Tests darueber vorbeigelaufen: Das
+    Praefix `##[warning]` steht auch im zitierten Ausgabeblock, und deshalb
+    hielt `"##[warning]" in rumpf` noch, nachdem der Satz entfernt war, der es
+    als Unterscheidungsmerkmal benennt. Dieser Test haelt fuer die verbliebenen
+    Stuecke, was dort gefehlt hat.
+    """
+    rumpf = _absatz_rumpf()
+    for stueck in _GENANNT:
+        anzahl = rumpf.count(stueck)
+        assert anzahl == 1, (
+            f"«{stueck}» steht {anzahl}x im Absatz. Bei 0 nennt der Absatz es "
+            "nicht mehr; ab 2 ist die Zusicherung darueber nicht mehr zu "
+            "widerlegen — dann gehoert sie an die Stelle gebunden, die gemeint "
+            "ist, so wie es bei den Marken geschehen ist."
+        )
