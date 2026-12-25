@@ -11,12 +11,24 @@ in Prosa, und Prosa veraltet still — dieselbe Klasse wie
 `tests/test_zweihundert_ohne_json_doku.py`, nur eine Ebene weiter: Dort gehen
 zwei Prosastellen gegeneinander, hier geht Prosa gegen Code.
 
+Dazu kommt seit dem 25.12.2026 die Nachmessung desselben Verzugs. Sie bringt
+eine zweite Tabelle mit, und ihre Sätze sind aus deren Zeilen gerechnet: die
+Zahl der Läufe, die Zahl der roten, die Streuung, und dass keiner im Band des
+Absatzes darüber liegt. Der Ausfalltag ist ebenfalls eine Rechnung und keine
+Behauptung — aus dem cron und dem Höchstwert der zitierten Spanne muss die
+genannte Startzeit folgen.
+
 WAS HIER NICHT GEPRUEFT WIRD
 ----------------------------
 Ob die Quelle heute noch so antwortet, und ob die Läufe wirklich diese Zahlen
-hatten. Das sind Aufzeichnungen vom 11. bis 16.12.2026; sie sollen sich nicht
-mehr ändern. Geprüft wird, dass die Tabelle sich nicht selbst widerspricht und
-dass die genannten Tests und die zitierte Kadenz noch existieren.
+hatten. Das sind Aufzeichnungen vom 11. bis 25.12.2026; sie sollen sich nicht
+mehr ändern. Geprüft wird, dass die Tabellen sich nicht selbst widersprechen
+und dass die genannten Tests und die zitierte Kadenz noch existieren.
+
+Vor allem wird NICHT gegen die heutige API gerechnet. Die Spanne vom 16.12. und
+die Tabelle vom 25.12. sind datierte Sätze; ein Gate, das sie gegen den
+gegenwärtigen Stand der Läufe hielte, verlangte genau die Änderung, vor der der
+Absatz «zwei Arten von Zahl» in `CLAUDE.md` warnt.
 
 WARUM DIE UEBERSPRUNGENEN GERECHNET WERDEN
 ------------------------------------------
@@ -44,6 +56,35 @@ _UVG_GRUEN = re.compile(r"`TestLiveUvg` stand (?P<n>\d+) von (?P<m>\d+) grün")
 _CRON = re.compile(r"Stunden nach `(?P<cron>[\d*/, ]+)`")
 _SPANNE = re.compile(r"zwischen\s+(?P<min>\d+,\d+) und (?P<max>\d+,\d+) Stunden")
 _ANSTIEG = re.compile(r"\((?P<von>\d+,\d+) → (?P<bis>\d+,\d+) h\)")
+
+# Die Nachmessung vom 25.12.2026: eine Zeile je cron-Tag.
+_NACHMESSUNG = re.compile(
+    r"^\| (?P<tag>\d\d\.\d\d\.) \| (?P<start>\d\d:\d\d:\d\d) \| "
+    r"(?P<verzug>\d+,\d+) h \| (?P<lauf>rot|grün) \|$",
+    re.M,
+)
+_BAND = re.compile(r"im Band von (?P<unten>\w+) bis (?P<oben>\w+) Stunden")
+_STREUUNG = re.compile(r"Streuung beträgt (?P<neu>\d+,\d+) Stunden gegen (?P<alt>\d+,\d+) Stunden")
+_ROTE = re.compile(r"damit niemand\s+die (?P<wort>\w+) roten Läufe")
+_AUSFALL = re.compile(
+    r"Der cron vom (?P<crontag>\d+\.\d+\.) hat gefeuert; sein Lauf startete am "
+    r"(?P<starttag>\d+\.\d+\.) um (?P<startzeit>\d\d:\d\d) UTC"
+)
+_RUECKWAERTS = re.compile(r"ergibt er \*\*−(?P<wert>\d+,\d+)\*\*\s+Stunden")
+_DISPATCH = re.compile(
+    r"angefordert um\s+(?P<ab>\d\d:\d\d:\d\d) UTC, angelegt um (?P<an>\d\d:\d\d:\d\d) — "
+    r"(?P<wort>\w+) Sekunde"
+)
+
+# Zahlwoerter, die die Prosa dieses Abschnitts verwendet. Ein Wort, das hier
+# fehlt, laesst den zugehoerigen Test fallen, statt still uebersprungen zu
+# werden — ein Erkenner, der nichts trifft, sieht sonst aus wie ein Treffer.
+_WORTZAHL = {
+    "eine": 1,
+    "sechs": 6,
+    "neun": 9,
+    "sechzehn": 16,
+}
 
 # Tests, die der Abschnitt nennt und die es nicht mehr gibt.
 #
@@ -230,3 +271,137 @@ def test_der_verzug_liegt_innerhalb_der_genannten_spanne() -> None:
     assert komma(anstieg["von"]) < komma(anstieg["bis"]), (
         "der «Anstieg» faellt — dann ist es keiner"
     )
+
+
+def _nachmessung() -> list[dict[str, str]]:
+    """Die Zeilen der Nachmessung, mit Kontrolle vor der Messung."""
+    zeilen = [m.groupdict() for m in _NACHMESSUNG.finditer(_md())]
+    assert zeilen, "der Erkenner findet keine Zeile der Nachmessung"
+    return zeilen
+
+
+def _stunden(wert: str) -> float:
+    return float(wert.replace(",", "."))
+
+
+def _wortzahl(wort: str) -> int:
+    assert wort in _WORTZAHL, f"Zahlwort {wort!r} steht nicht in _WORTZAHL"
+    return _WORTZAHL[wort]
+
+
+def test_die_nachmessung_zaehlt_so_viele_laeufe_wie_der_satz_sagt() -> None:
+    """Kontrolle vor der Messung, und die Zahl kommt aus der Prosa."""
+    zeilen = _nachmessung()
+    treffer = re.search(r"Keiner dieser (?P<wort>\w+) Läufe liegt", _einzeilig())
+    assert treffer, "der Satz zur Zahl der nachgemessenen Läufe fehlt"
+    assert len(zeilen) == _wortzahl(treffer["wort"]), (
+        f"die Tabelle führt {len(zeilen)} Läufe, der Satz nennt {treffer['wort']}"
+    )
+
+
+def test_kein_nachgemessener_lauf_liegt_im_genannten_band() -> None:
+    """Das Band wird aus der Prosa gelesen, nicht hier wiederholt."""
+    band = _BAND.search(_einzeilig())
+    assert band, "der Satz nennt kein Band mehr"
+    unten, oben = _wortzahl(band["unten"]), _wortzahl(band["oben"])
+    assert unten < oben, f"das Band {unten}–{oben} ist verkehrt herum"
+    drin = [z for z in _nachmessung() if unten <= _stunden(z["verzug"]) <= oben]
+    assert not drin, (
+        f"{len(drin)} nachgemessene Läufe liegen doch im Band {unten}–{oben} h: "
+        f"{[z['tag'] for z in drin]}"
+    )
+
+
+def test_die_streuung_stimmt_mit_der_tabelle_und_mit_dem_zitat() -> None:
+    """Beide Streuungen sind gerechnet: die neue aus der Tabelle, die alte aus
+    der datierten Spanne des Absatzes darüber."""
+    einzeilig = _einzeilig()
+    streuung = _STREUUNG.search(einzeilig)
+    spanne = _SPANNE.search(einzeilig)
+    assert streuung and spanne, "Streuung oder zitierte Spanne fehlen"
+    werte = [_stunden(z["verzug"]) for z in _nachmessung()]
+    assert abs((max(werte) - min(werte)) - _stunden(streuung["neu"])) < 0.05, (
+        f"die Tabelle streut um {max(werte) - min(werte):.1f} h, der Satz nennt {streuung['neu']} h"
+    )
+    alt = _stunden(spanne["max"]) - _stunden(spanne["min"])
+    assert abs(alt - _stunden(streuung["alt"])) < 0.05, (
+        f"aus {spanne['min']}–{spanne['max']} h folgt {alt:.1f} h, "
+        f"der Satz nennt {streuung['alt']} h"
+    )
+
+
+def test_die_zahl_der_roten_laeufe_stimmt_mit_der_tabelle() -> None:
+    treffer = _ROTE.search(_einzeilig())
+    assert treffer, "der Satz zu den roten Läufen fehlt"
+    rote = [z for z in _nachmessung() if z["lauf"] == "rot"]
+    assert len(rote) == _wortzahl(treffer["wort"]), (
+        f"die Tabelle führt {len(rote)} rote Läufe, der Satz nennt {treffer['wort']}"
+    )
+
+
+def test_der_ausfalltag_folgt_aus_dem_hoechstwert() -> None:
+    """Der Befund ist eine Rechnung und keine Behauptung.
+
+    Aus dem cron 03:17 des genannten Tages plus dem Höchstwert der zitierten
+    Spanne muss die genannte Startzeit folgen — und aus derselben Startzeit
+    gegen den cron ihres *eigenen* Kalendertags der genannte negative Wert.
+    Fällt eines von beidem, stimmt die Zuordnung nicht, von der der Absatz
+    lebt.
+    """
+    einzeilig = _einzeilig()
+    ausfall = _AUSFALL.search(einzeilig)
+    rueck = _RUECKWAERTS.search(einzeilig)
+    spanne = _SPANNE.search(einzeilig)
+    assert ausfall and rueck and spanne, "der Absatz nennt die Stücke nicht mehr"
+
+    cron_min = 3 * 60 + 17
+    start_std, start_min = (int(x) for x in ausfall["startzeit"].split(":"))
+    start_am_folgetag = 24 * 60 + start_std * 60 + start_min
+
+    # 23,2 h ist auf 0,1 h gerundet, also auf +/- 3 Minuten genau.
+    erwartet = (start_am_folgetag - cron_min) / 60
+    assert abs(erwartet - _stunden(spanne["max"])) <= 0.05, (
+        f"aus 03:17 und {ausfall['startzeit']} am Folgetag folgen {erwartet:.2f} h, "
+        f"der Absatz nennt {spanne['max']} h"
+    )
+    eigener_tag = (start_am_folgetag - 24 * 60 - cron_min) / 60
+    assert abs(abs(eigener_tag) - _stunden(rueck["wert"])) <= 0.05, (
+        f"gegen den eigenen Kalendertag ergibt {ausfall['startzeit']} "
+        f"{eigener_tag:.2f} h, der Absatz nennt −{rueck['wert']} h"
+    )
+    assert eigener_tag < 0, "der Rückwärtswert ist nicht negativ — dann trägt er nicht"
+
+    # Und die beiden Tage müssen aufeinanderfolgen, sonst ist «einen Tag
+    # später» eine andere Behauptung als die Rechnung.
+    tag = lambda s: int(s.split(".")[0])  # noqa: E731
+    assert tag(ausfall["starttag"]) == tag(ausfall["crontag"]) + 1, (
+        f"{ausfall['crontag']} und {ausfall['starttag']} folgen nicht aufeinander"
+    )
+
+
+def test_die_dispatch_sekunde_geht_auf() -> None:
+    treffer = _DISPATCH.search(_einzeilig())
+    assert treffer, "der Satz zum dispatch-Lauf nennt keine zwei Zeitpunkte mehr"
+    sek = lambda s: sum(  # noqa: E731
+        int(t) * f for t, f in zip(s.split(":"), (3600, 60, 1))
+    )
+    gemessen = sek(treffer["an"]) - sek(treffer["ab"])
+    assert gemessen == _wortzahl(treffer["wort"]), (
+        f"zwischen {treffer['ab']} und {treffer['an']} liegen {gemessen} s, "
+        f"der Satz nennt {treffer['wort']}"
+    )
+
+
+def test_die_beiden_spannen_muster_treffen_genau_einmal() -> None:
+    """Ein `search` nimmt den ersten Treffer — bei zweien misst es die Stelle.
+
+    `test_der_verzug_liegt_innerhalb_der_genannten_spanne` rechnet gegen den
+    ERSTEN Treffer von `_SPANNE` und `_ANSTIEG`. Kommt ein zweiter dazu, liest
+    es weiter den alten und bestätigt ihn, während die neue Stelle ungeprüft
+    bleibt. Das ist der Handgriff «die Nadel im Heuhaufen zählen» aus Teil 1,
+    hier vorsorglich und nicht nach dem Schaden.
+    """
+    einzeilig = _einzeilig()
+    for name, muster in (("_SPANNE", _SPANNE), ("_ANSTIEG", _ANSTIEG)):
+        anzahl = len(muster.findall(einzeilig))
+        assert anzahl == 1, f"{name} trifft {anzahl}-mal in CLAUDE.md, nicht einmal"

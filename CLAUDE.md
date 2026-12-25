@@ -1724,6 +1724,62 @@ Folgetag»; wer am Morgen das Ergebnis der Nacht sucht, liest meistens das vom
 Vortag. Wer einen aktuellen Stand braucht, stösst den Lauf per
 `workflow_dispatch` an, statt auf den Plan zu warten.
 
+**Neun Tage später sagt dieses Band nichts mehr voraus.** Nachgemessen am
+25.12.2026 mit derselben Rechnung — sie ergibt für die zwanzig Läufe von
+damals wieder genau 1,2 und 23,2 Stunden, ist also dieselbe Messung und nicht
+bloss eine ähnliche:
+
+| cron-Tag | Start (UTC) | Verzug | Lauf |
+|---|---|---|---|
+| 17.12. | 09:58:30 | 6,7 h | rot |
+| 18.12. | 09:44:56 | 6,5 h | rot |
+| 19.12. | 09:20:08 | 6,1 h | rot |
+| 20.12. | 09:29:01 | 6,2 h | rot |
+| 21.12. | 10:44:57 | 7,5 h | rot |
+| 22.12. | 10:23:10 | 7,1 h | grün |
+| 23.12. | 10:16:33 | 7,0 h | grün |
+| 24.12. | 10:32:36 | 7,3 h | grün |
+| 25.12. | 10:42:23 | 7,4 h | rot |
+
+Keiner dieser neun Läufe liegt im Band von neun bis sechzehn Stunden, in dem
+oben «die meisten» liegen. Ihre ganze Streuung beträgt 1,4 Stunden gegen 22,0
+Stunden damals, und der Anstieg, den der Absatz darüber vom 7. zum 11.12.2026
+nennt, ist nach dem Höchstwert vom 15.12. von 20,0 Stunden wieder gefallen.
+Die letzte Spalte sagt über den Verzug nichts — sie steht da, damit niemand
+die sechs roten Läufe für dessen Folge hält; ihre Gründe stehen in den
+Abschnitten darunter.
+
+**Eine neue Spanne wird daraus nicht gezogen.** Mehrfach ist in dieser Datei
+eine Grenze am gemessenen Rand gezogen worden — der Abschnitt zur
+Codex-Laufzeit zählt die Fälle auf —, und jedes Mal hat der nächste Lauf sie
+überschritten. Eng beieinanderliegende Läufe sind dieselbe Versuchung, nur in
+einer anderen Reihe. Belegt ist allein das Negative: Das Band vom 16.12. sagt
+über den nächsten Lauf nichts mehr.
+
+**Und der Ausfall lag einen Tag später, als oben steht.** Der Satz «Am 2.12.
+fiel ein Lauf ganz aus» widerspricht der Zahl, die unmittelbar daneben steht.
+Der cron vom 2.12. hat gefeuert; sein Lauf startete am 3.12. um 02:30 UTC —
+und genau das sind die 23,2 Stunden, die der Absatz als Höchstwert nennt. Ohne
+Lauf blieb der cron vom **3.12.** Beides zugleich geht nicht: Rechnet man
+denselben Lauf dem cron seines eigenen Kalendertags zu, ergibt er **−0,8**
+Stunden, und ein Lauf kann nicht vor seinem cron starten.
+
+Das ist keine neue Messung, sondern eine Zuordnung, die der Absatz offenlässt:
+Ein Lauf nach Mitternacht und vor 03:17 gehört zum cron des Vortags. Die Zahl
+hat das immer so gerechnet, der Satz daneben hat es anders gelesen, und beide
+standen neun Tage lang nebeneinander. Eine Tabelle und ein Satz, die
+verschieden zuordnen, sehen nicht verschieden aus — sie widersprechen sich
+erst, wenn jemand beides mit derselben Rechnung nachfährt.
+
+**Was der dispatch-Lauf vom 21.12. zu diesem Vergleich beiträgt, ist nicht
+sein Verzug.** Er hat gar keinen cron, gegen den sich einer messen liesse. Er
+belegt die andere Hälfte, den Rat am Ende des ersten Absatzes: angefordert um
+14:48:08 UTC, angelegt um 14:48:09 — eine Sekunde. Mehr gibt die API nicht
+her, denn `created_at` und `run_started_at` sind bei allen 100 geplanten und
+allen 11 dispatch-Läufen auf die Sekunde gleich. Der «Verzug» oben ist
+deshalb die Verspätung, mit der GitHub den Lauf **anlegt**, und keine
+Wartezeit in einer Warteschlange.
+
 **Ein roter Lauf ohne einen einzigen Fehlschlag: die eigene Verpackung.** Am
 21.12.2026 stand der geplante Lauf 50783257480 (10:44 UTC) rot mit
 
