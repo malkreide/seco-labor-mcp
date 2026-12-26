@@ -285,6 +285,85 @@ bringt sie womöglich mit. Gehalten wird deshalb nicht die Erhebung, sondern die
 Eigenschaft an der einen Stelle, an der sie gebissen hat. Der Fund hängt an
 `tests/test_gegenprobe_bauart_doku.py`.
 
+**Und am 25.12.2026 hat eine Suche geschwiegen, weil die Marke zerschnitten im
+Log stand.** Gesucht war im Job-Log des roten Laufs 51772263008, ob sich Tests
+mit `QUELLE-AUS` übersprungen haben — der Marke, mit der sich ein Test bei
+stummer Quelle planmässig überspringt. Übersprungen hatten sich fünfzehn, und
+gefunden wurde nichts: Die Marke kommt im ganzen Text **nicht** vor,
+`QUELLE-` genau einmal. Dort steht sie so:
+
+```
+2026-12-25T10:43:22.9354240Z …test_ckan_search_live SKIPPED (QUELLE-
+2026-12-25T10:43:22.9356251Z AUS: UpstreamUnreachableError: https://ckan…
+```
+
+Sie läuft über eine Zeilengrenze, und vor der zweiten Hälfte stehen die 29
+Zeichen Zeitstempel, die der Runner jeder Zeile der Testausgabe voranstellt —
+dort 59 von 59. Im Gruppenblock des nächsten Schritts trägt dagegen nur die
+erste Zeile eines mehrzeiligen Werts einen, 21 von 163.
+
+**Bei den vierzehn anderen fehlt sie ganz.** Neunzehn Zeilen des Logs tragen
+`SKIPPED`, und sie zerfallen in drei Formen:
+
+| Form | Zeilen | was aus der Begründung wurde |
+|---|---|---|
+| `SKIPPED (QUELLE-` am Zeilenende | 1 | in zwei Hälften geschnitten |
+| `SKIPPED/3/action/…` | 16 | die ersten 70 Zeichen fehlen |
+| `SKIPPED3/action/…` | 2 | die ersten 71 Zeichen fehlen |
+
+Wo der Testname lang ist, fehlt also ein ganzer Zeilenlauf der Begründung, und
+was fehlt, fängt mit der Marke an. Kleben hilft deshalb nicht: Entfernt man die
+Zeitstempel und fügt die Zeilen zusammen, steht sie genau einmal da statt
+fünfzehnmal. Die verschluckten Zeichen sind nicht umbrochen, sie sind weg.
+
+**Und die Zahl der Treffer hat nie zur Zahl der Übersprungenen gepasst.** In
+den beiden anderen roten Läufen mit stummer Quelle sieht es gleich aus:
+
+| Lauf | übersprungen | `SKIPPED`-Zeilen | Zeilen mit der Marke |
+|---|---|---|---|
+| 14.12. | 11 | 11 | 1 |
+| 15.12. | 14 | 14 | 1 |
+| 25.12. | 15 | 19 | 0 |
+
+Der Unterschied zwischen einem Treffer und keinem ist also nicht der Lauf,
+sondern wo der Umbruch zufällig fällt. Vier der neunzehn Zeilen vom 25.12. sind
+überdies dieselben noch einmal: `live.yml` reicht `tail -n 40 live-output.txt`
+als `LIVE_TAIL` an den nächsten Schritt weiter, und der Runner schreibt dessen
+`env`-Block in den Gruppenblock — also genau dorthin, wo der Befund vom 21.12.
+zu suchen verbietet.
+
+**Gefährlich ist die Richtung, und es ist die vom 21.12. umgedreht.** Dort traf
+ein Muster den Quelltext und belegte einen Zweig, der nicht gelaufen war; hier
+trifft es gar nichts und belegt damit das Gegenteil dessen, was geschah: kein
+Treffer liest sich als «keine stumme Quelle», während die Quelle aus war und
+fünfzehn Tests sich genau deswegen übersprangen. Gedeckt gewesen wäre die
+Fehldeutung noch dazu von einem richtigen Ergebnis — der Lauf stand zu Recht
+auf `finding`, aber wegen eines echten Fehlschlags (HTTP 502 auf
+`test_die_basis_antwortet_direkt`) und nicht wegen der Übersprungenen.
+
+Aufgefallen ist es nur, weil derselbe Durchgang `SKIPPED` mitzählte und
+neunzehn Zeilen ausgab. Das ist die zweite hier verzeichnete Stelle, an der
+die Positivkontrolle einen Fehlgriff verhindert hat, statt ihn hinterher zu erklären.
+
+Drei Handgriffe daraus:
+
+- **Die Marke dort lesen, wo sie gesetzt wird.** `classify_live_run.py` nimmt
+  sie aus `skipped/@message` des JUnit-XML und hat deshalb richtig gezählt; die
+  «11 von 27 Test(s)» des Absatzes zum Log-Filter stammen von dort und wären
+  aus keinem Log zu holen. Das Log ist die Abschrift und nicht die Quelle.
+- **Eine Zeichenkette, die über eine Zeilengrenze laufen kann, ist kein
+  Suchmuster.** Weder zeilenweise noch über den ganzen Text ist sie
+  verlässlich zu zählen; die Zahl der Treffer misst den Umbruch und nicht die
+  Sache.
+- **Zu einer Zahl, die man sucht, gehört die Zahl, die sie haben müsste.**
+  Fünfzehn Übersprungene und ein Treffer stehen in derselben Ausgabe. Wer nur
+  nach der Marke greift, hat nichts, woran er merkt, dass vierzehn fehlen.
+
+Was **nicht** gemessen ist: wodurch die 70 Zeichen verschwinden. Im Log steht
+kein einziges CR-Byte (0 von 69'423), die Mechanik ist ihm also nicht
+anzusehen. Ebenso offen, ob es jeden Lauf mit Übersprungenen trifft — gemessen
+sind diese drei. Der Fund hängt an `tests/test_marke_im_log_doku.py`.
+
 Die Nebenwirkung von `git push origin --delete` ist gemessen und hängt an
 `tests/test_prune_doku.py`; der Absatz zum Prune-Fund weiter unten nennt
 denselben Fall von seiner Seite aus.
