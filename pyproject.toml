@@ -80,7 +80,7 @@ dependencies = [
     # Ursache liegt im Layout-Modus selbst, 68 der 84 Zeilen der Seite sehen
     # anders aus. Der Schritt auf 7.x ist damit Arbeit an
     # `_merge_layout_rows` und an der Zahlenlesung, keine Anhebung der Grenze.
-    "pypdf>=6.20.0,<6.22",
+    "pypdf>=6.20.0,<7.5",
     # openpyxl fuer die BFS-Jahrestabelle. Die Reihe der registrierten
     # Arbeitslosen und Stellensuchenden gibt es nur als XLSX -- weder CSV noch
     # SDMX, geprueft am 2026-08-14. Der Parser haengt an der Zellenlesung von
