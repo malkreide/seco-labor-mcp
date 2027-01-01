@@ -114,7 +114,7 @@ dev = [
     # Vor dem Lauf `ruff --version` pruefen: ein aelteres ruff frueher im
     # `PATH` schlaegt den Pin, ohne dass der Install etwas meldet.
     # `scripts/check_ruff_pin.py` prueft genau das.
-    "ruff==0.17.6",
+    "ruff==0.17.8",
 ]
 
 [project.scripts]
